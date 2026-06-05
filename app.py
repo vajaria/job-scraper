@@ -10,8 +10,6 @@ from pathlib import Path
 from typing import Callable, Optional
 from tkinter import ttk, messagebox
 
-#5
-
 from utils import (
     AppState,
     CONFIG_FILE,
