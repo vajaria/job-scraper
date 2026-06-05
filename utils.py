@@ -8,7 +8,6 @@ Expected optional dependencies:
   - pyserial (serial.tools.list_ports)
   - opencv-python
 """
-#2
 from __future__ import annotations
 
 import json
