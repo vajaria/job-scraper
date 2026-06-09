@@ -333,8 +333,51 @@ class GalilController:
 
         self.command(f"ST{axis}")
 
+    def calibrate_axes(self, timeout_s: float = 35.0) -> None:
+        """Run commutation calibration on both axes in parallel."""
+        if self._mock:
+            self.command("CALIBRATE A")
+            self.command("CALIBRATE B")
+            return
+
+        # Setup axis A
+        self.command("BAA")
+        self.command("BMA=60000")
+        self.command("BIA=-1")
+        self.command("BCA")
+        hall0_a = int(float(self.query("QHA")))
+        self.command("SHA")
+        self.command("JGA=-1000")
+
+        # Setup axis B
+        self.command("BAB")
+        self.command("BMB=60000")
+        self.command("BIB=-1")
+        self.command("BCB")
+        hall0_b = int(float(self.query("QHB")))
+        self.command("SHB")
+        self.command("JGB=-1000")
+
+        # Begin both axes simultaneously
+        self.command("BGAB")
+
+        # Poll both hall sensors in one loop until both change
+        hall0 = {"A": hall0_a, "B": hall0_b}
+        pending: set = {"A", "B"}
+        deadline = time.time() + timeout_s
+        while pending:
+            time.sleep(0.002)
+            if time.time() > deadline:
+                for a in pending:
+                    self.command(f"ST{a}")
+                raise GalilError(f"Commutation timeout: axes {pending} still pending")
+            for a in list(pending):
+                if int(float(self.query(f"QH{a}"))) != hall0[a]:
+                    self.command(f"ST{a}")
+                    pending.discard(a)
+
     def calibration(self, pid: str = "high") -> None:
-        """Configure PID and calibrate both axes."""
+        """Configure PID and calibrate both axes in parallel."""
         pid = pid.lower().strip()
         if pid == "high":
             self.high_pid()
@@ -344,11 +387,10 @@ class GalilController:
             raise ValueError("pid must be 'high' or 'low'")
 
         time.sleep(0.1)
-        self.calibrate_axis("A")
-        self.calibrate_axis("B")
+        self.calibrate_axes()
 
     def home_axis(self, axis: str, timeout_s: float = 20.0) -> None:
-        """Index-home a single axis and define zero."""
+        """Index-home a single axis and define zero (single-axis, for debug use)."""
         axis = axis.upper()
         if axis not in ("A", "B"):
             raise ValueError("axis must be 'A' or 'B'")
@@ -359,7 +401,6 @@ class GalilController:
 
         self.command(f"AL T{axis}")
         initial = float(self.query(f"RL {axis}"))
-
         self.command(f"JG{axis}=-2000")
         self.command(f"BG{axis}")
 
@@ -374,31 +415,82 @@ class GalilController:
                 raise GalilError(f"{axis} homing timeout waiting for latch transition")
 
         self.command(f"ST{axis}")
-
         latched = float(self.query(f"RL{axis}"))
         self.command(f"PA{axis}={int(latched)}")
         self.command(f"BG{axis}")
         time.sleep(3)
-
-        # Small integrator pulse to settle the axis after the home latch move.
         self.command(f"KI{axis}=0.1")
         time.sleep(0.5)
         self.command(f"KI{axis}=0")
         time.sleep(1.0)
-
         tp = float(self.query(f"TP {axis}"))
         rp = float(self.query(f"RP {axis}"))
-        diff = tp - rp
-        self.command(f"DP{axis}={diff}")
-
+        self.command(f"DP{axis}={int(tp - rp)}")
         self.command(f"PA{axis}=0")
         self.command(f"BG{axis}")
         time.sleep(1.0)
 
+    def home_axes(self, timeout_s: float = 20.0) -> None:
+        """Index-home both axes in parallel.
+
+        Both axes jog and latch simultaneously. The post-latch settle
+        sleeps are shared across both axes, roughly halving homing time.
+        """
+        if self._mock:
+            self.command("HOME A")
+            self.command("HOME B")
+            return
+
+        # Arm latches on both axes
+        self.command("AL TA")
+        self.command("AL TB")
+        initial = {a: float(self.query(f"RL {a}")) for a in ["A", "B"]}
+
+        # Jog both toward the latch simultaneously
+        self.command("JGA=-2000")
+        self.command("JGB=-2000")
+        self.command("BGAB")
+
+        # Wait for both latches in one polling loop
+        pending: set = {"A", "B"}
+        latched: dict = {}
+        deadline = time.time() + timeout_s
+        while pending:
+            time.sleep(0.01)
+            if time.time() > deadline:
+                self.command("STAB")
+                raise GalilError(f"Homing timeout: axes {pending} waiting for latch")
+            for a in list(pending):
+                if float(self.query(f"RL {a}")) != initial[a]:
+                    self.command(f"ST{a}")
+                    latched[a] = float(self.query(f"RL{a}"))
+                    pending.discard(a)
+
+        # Move both to their latched positions simultaneously
+        self.command(f"PAA={int(latched['A'])}")
+        self.command(f"PAB={int(latched['B'])}")
+        self.command("BGAB")
+        time.sleep(3)  # covers both axes
+
+        # Integrator pulse on both simultaneously
+        self.command("KI 0.1,0.1")
+        time.sleep(0.5)
+        self.command("KI 0,0")
+        time.sleep(1.0)
+
+        # Define position offset and drive both to zero simultaneously
+        for a in ["A", "B"]:
+            tp = float(self.query(f"TP {a}"))
+            rp = float(self.query(f"RP {a}"))
+            self.command(f"DP{a}={int(tp - rp)}")
+        self.command("PAA=0")
+        self.command("PAB=0")
+        self.command("BGAB")
+        time.sleep(1.0)
+
     def homing(self) -> None:
-        """Home both axes A and B."""
-        self.home_axis("A")
-        self.home_axis("B")
+        """Home both axes A and B in parallel."""
+        self.home_axes()
 
     def move_until_stall(
         self,
@@ -413,65 +505,67 @@ class GalilController:
         poll_s: float = 0.01,
         timeout_s: float = 30.0,
     ) -> None:
-        """Jog both axes until they stall against a hard stop.
+        """Jog both axes simultaneously until both stall against a hard stop.
 
-        Stall is confirmed when all of the following persist for hold_s:
+        Stall is confirmed per axis when the following persist for hold_s:
           - |TV| <= vel_eps  (velocity near zero)
           - |TT| >= torque_thresh  OR  |TE| >= err_thresh  OR  TP not changing
         """
-        for a in ["A", "B"]:
-            torque_thresh = torque_frac_of_tl * tl
+        if self._mock:
+            self.command("STALL A")
+            self.command("STALL B")
+            return
 
-            if self._mock:
-                self.command(f"STALL {a}")
-                continue
+        torque_thresh = torque_frac_of_tl * tl
+        speed = direction * abs(jog_speed)
 
-            self.command(f"SH{a}")
+        # Enable and start both axes jogging simultaneously
+        self.command("SHAB")
+        self.command("JG 0,0")
+        self.command("BGAB")
+        time.sleep(0.5)
+        self.command(f"JG {speed},{speed}")
+        self.command("BGAB")
 
-            speed = direction * abs(jog_speed)
-            self.command(f"JG{a}=0")
-            self.command(f"BG{a}")
-            time.sleep(0.5)
-            self.command(f"JG{a}={speed}")
-            self.command(f"BG{a}")
+        t0 = time.time()
+        pending: set = {"A", "B"}
+        stall_start: dict = {"A": None, "B": None}
+        tp_ref = {a: float(self.command(f"TP{a}")) for a in ["A", "B"]}
+        tp_ref_t: dict = {"A": time.time(), "B": time.time()}
 
-            t0 = time.time()
-            stall_start: Optional[float] = None
-            tp_ref = float(self.command(f"TP{a}"))
-            tp_ref_t = time.time()
-
-            while True:
-                now = time.time()
-                if now - t0 > timeout_s:
+        while pending:
+            now = time.time()
+            if now - t0 > timeout_s:
+                for a in pending:
                     self.command(f"ST{a}")
-                    raise GalilError(f"{a} move_until_stall timeout after {timeout_s}s")
+                raise GalilError(f"move_until_stall timeout: axes {pending} after {timeout_s}s")
 
+            for a in list(pending):
                 tv = float(self.command(f"TV{a}"))
                 te = float(self.command(f"TE{a}"))
                 tt = float(self.command(f"TT{a}"))
                 tp = float(self.command(f"TP{a}"))
 
-                dt = now - tp_ref_t
-                dtp = abs(tp - tp_ref)
+                dt = now - tp_ref_t[a]
+                dtp = abs(tp - tp_ref[a])
                 tp_frozen = (dt >= hold_s) and (dtp < pos_eps)
                 vel_low = abs(tv) <= vel_eps
                 effort_high = (abs(tt) >= torque_thresh) or (abs(te) >= err_thresh)
                 stalled_now = vel_low and (effort_high or tp_frozen)
 
                 if stalled_now:
-                    if stall_start is None:
-                        stall_start = now
-                    elif (now - stall_start) >= hold_s:
-                        break
+                    if stall_start[a] is None:
+                        stall_start[a] = now
+                    elif (now - stall_start[a]) >= hold_s:
+                        self.command(f"ST{a}")
+                        pending.discard(a)
                 else:
-                    stall_start = None
+                    stall_start[a] = None
                     if dt >= hold_s:
-                        tp_ref = tp
-                        tp_ref_t = now
+                        tp_ref[a] = tp
+                        tp_ref_t[a] = now
 
-                time.sleep(poll_s)
-
-            self.command(f"ST{a}")
+            time.sleep(poll_s)
 
     def startup(self, pid: str = "high") -> None:
         """Full bring-up: calibration, stall-find hard stops, then home."""
