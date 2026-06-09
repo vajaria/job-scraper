@@ -9,13 +9,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Callable, Optional
 from tkinter import ttk, messagebox
+import cv2
+import numpy as np
 
 from utils import (
     AppState,
+    AXIS_LIMIT_HIGH_MM,
+    AXIS_LIMIT_LOW_MM,
     CONFIG_FILE,
-    DEFAULT_MODEL_FILE,
     DetectionConfig,
-    DeviceSelection,
     GalilController,
     MotionSettings,
     default_video_backend,
@@ -28,7 +30,7 @@ from utils import (
     safe_int,
     save_state,
 )
-from laserTracker_UI import DetectionEngine, DetectionTunerFrame
+from laserTracker_UI import DetectionControlsFrame, DetectionEngine, DetectionTunerFrame
 from calibration import CalibrationSettings, collect_and_fit, inverse_predict, load_models_npz, save_models_npz
 
 
@@ -47,6 +49,8 @@ class CameraService:
             except Exception:
                 pass
         self.cap = open_camera(self.camera_index, self.backend)
+        # Request minimum zoom (maximum wide angle). Silently ignored if camera doesn't support it.
+        self.cap.set(cv2.CAP_PROP_ZOOM, 0)
 
     def set_index(self, camera_index: int) -> None:
         self.camera_index = int(camera_index)
@@ -98,14 +102,18 @@ class SetupPage(BasePage):
     def __init__(self, master, app: "LaserTrackerApp") -> None:
         super().__init__(master, app)
         self.columnconfigure(0, weight=2)
-        self.columnconfigure(1, weight=1)
+        self.columnconfigure(1, weight=3)
+        self.columnconfigure(2, weight=2)
         self.rowconfigure(0, weight=1)
 
         left = ttk.Frame(self, padding=12)
         left.grid(row=0, column=0, sticky="nsew")
+        center = ttk.Frame(self, padding=12)
+        center.grid(row=0, column=1, sticky="nsew")
         right = ttk.Frame(self, padding=12)
-        right.grid(row=0, column=1, sticky="nsew")
+        right.grid(row=0, column=2, sticky="nsew")
 
+        # --- Left: settings form ---
         ttk.Label(left, text="Setup", font=("Helvetica", 18, "bold")).grid(row=0, column=0, sticky="w")
         ttk.Label(left, text="Camera Index").grid(row=1, column=0, sticky="w", pady=(12, 2))
         self.camera_var = tk.StringVar()
@@ -129,13 +137,26 @@ class SetupPage(BasePage):
 
         btns = ttk.Frame(left)
         btns.grid(row=11, column=0, sticky="ew", pady=(16, 4))
-        ttk.Button(btns, text="Detect", command=self.detect_devices).pack(side="left", padx=(0, 6))
-        ttk.Button(btns, text="Over-ride", command=self.override_settings).pack(side="left", padx=(0, 6))
-        ttk.Button(btns, text="Connect", command=self.connect).pack(side="left")
-
-        ttk.Button(left, text="Save Settings", command=self.save_settings).grid(row=12, column=0, sticky="w", pady=(10, 0))
+        btns.columnconfigure(0, weight=1)
+        btns.columnconfigure(1, weight=1)
+        ttk.Button(btns, text="Detect", command=self.detect_devices).grid(row=0, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
+        ttk.Button(btns, text="Over-ride", command=self.override_settings).grid(row=0, column=1, sticky="ew", padx=(4, 0), pady=(0, 4))
+        ttk.Button(btns, text="Connect", command=self.connect).grid(row=1, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
+        ttk.Button(btns, text="Save Settings", command=self.save_settings).grid(row=1, column=1, sticky="ew", padx=(4, 0), pady=(0, 4))
+        self.startup_button = ttk.Button(btns, text="Startup", command=self.run_startup)
+        self.startup_button.grid(row=2, column=0, sticky="ew", padx=(0, 4))
         left.columnconfigure(0, weight=1)
 
+        # --- Center: live camera preview ---
+        ttk.Label(center, text="Camera Image", font=("Helvetica", 16, "bold")).pack(anchor="w")
+        center.rowconfigure(1, weight=1)
+        center.columnconfigure(0, weight=1)
+        self.preview = tk.Label(center, bd=2, relief="solid")
+        self.preview.pack(fill="both", expand=True, pady=(10, 0))
+        self._photo = None
+        self._preview_after = None
+
+        # --- Right: previous settings ---
         ttk.Label(right, text="Previous Settings", font=("Helvetica", 14, "bold")).pack(anchor="w")
         self.previous = tk.Text(right, height=18, width=42)
         self.previous.pack(fill="both", expand=True, pady=(10, 0))
@@ -145,6 +166,21 @@ class SetupPage(BasePage):
         self.status.pack(anchor="w", pady=(10, 0))
 
         self.sync_from_state()
+
+    def on_show(self) -> None:
+        self._update_preview()
+
+    def on_hide(self) -> None:
+        if self._preview_after is not None:
+            self.after_cancel(self._preview_after)
+            self._preview_after = None
+
+    def _update_preview(self) -> None:
+        frame = self.app.camera_service.read()
+        if frame is not None:
+            self._photo = frame_to_photoimage(frame, max(1, self.preview.winfo_width()), max(1, self.preview.winfo_height()))
+            self.preview.configure(image=self._photo)
+        self._preview_after = self.after(40, self._update_preview)
 
     def sync_from_state(self) -> None:
         device = self.app.state.device
@@ -191,11 +227,31 @@ class SetupPage(BasePage):
         self.override_settings()
         try:
             info = self.app.connect_controller()
-            self.status.configure(text=info)
+            self.status.configure(text=f"Connected: {info}")
             self.app.set_step_completed("setup")
         except Exception as exc:
             messagebox.showerror("Connection failed", str(exc))
             self.status.configure(text=str(exc))
+
+    def run_startup(self) -> None:
+        if not self.app.controller.connected:
+            messagebox.showwarning("Not connected", "Connect to the controller first.")
+            return
+        self.startup_button.configure(state="disabled")
+        self.status.configure(text="Running startup (PID → calibration → stall → homing)...")
+
+        def worker() -> None:
+            try:
+                self.app.startup_controller()
+                self.after(0, lambda: self.status.configure(text="Startup complete"))
+            except Exception as exc:
+                msg = str(exc)
+                self.after(0, lambda: messagebox.showerror("Startup failed", msg))
+                self.after(0, lambda: self.status.configure(text=f"Startup failed: {msg}"))
+            finally:
+                self.after(0, lambda: self.startup_button.configure(state="normal"))
+
+        threading.Thread(target=worker, daemon=True).start()
 
 
 class CalibratePage(BasePage):
@@ -296,7 +352,7 @@ class CalibratePage(BasePage):
                 steps = safe_int(self.steps_var.get(), 10)
                 settle = safe_float(self.settle_var.get(), 0.25)
                 degree = safe_int(self.poly_var.get(), 3)
-                arm_values = np.linspace(-90, 0, max(2, steps))
+                arm_values = np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, max(2, steps))
                 settings = CalibrationSettings(
                     arm1_values=arm_values,
                     arm2_values=arm_values,
@@ -304,7 +360,7 @@ class CalibratePage(BasePage):
                     poly_degree=degree,
                     out_csv=str(Path.cwd() / "calibration_data.csv"),
                 )
-                detection_cfg = DetectionConfig(color=self.app.state.detection.color, method=self.method_var.get())
+                detection_cfg = self.app.state.calibration_detection
                 data, models = collect_and_fit(
                     controller=self.app.controller,
                     frame_provider=self.app.camera_service.read,
@@ -335,22 +391,105 @@ class CalibratePage(BasePage):
 
 
 class TunePage(BasePage):
+    # Overlay colours (BGR): cyan for calibration laser, orange for target laser
+    _CALIB_COLOR = (255, 255, 0)
+    _TARGET_COLOR = (0, 165, 255)
+
     def __init__(self, master, app: "LaserTrackerApp") -> None:
         super().__init__(master, app)
-        self.tuner = DetectionTunerFrame(self, frame_provider=self.app.camera_service.read, config=self.app.state.detection, on_change=self._on_change)
-        self.tuner.pack(fill="both", expand=True)
+        self.columnconfigure(0, weight=3)
+        self.columnconfigure(1, weight=1)
+        self.rowconfigure(0, weight=1)
 
-    def _on_change(self, config: DetectionConfig) -> None:
-        self.app.state.detection = config
-        self.app.state.stage = "tuned"
+        # --- Left: live preview ---
+        left = ttk.Frame(self, padding=10)
+        left.grid(row=0, column=0, sticky="nsew")
+        left.columnconfigure(0, weight=1)
+        left.rowconfigure(1, weight=1)
+        ttk.Label(left, text="Tune Detection", font=("Helvetica", 16, "bold")).grid(row=0, column=0, sticky="w")
+        self.preview = tk.Label(left, bd=2, relief="solid")
+        self.preview.grid(row=1, column=0, sticky="nsew", pady=(10, 0))
+
+        # --- Right: two control panels + save ---
+        right = ttk.Frame(self, padding=(0, 10, 10, 10))
+        right.grid(row=0, column=1, sticky="nsew")
+        right.columnconfigure(0, weight=1)
+
+        ttk.Label(right, text="Calibration", font=("Helvetica", 14, "bold")).grid(row=0, column=0, sticky="w", pady=(0, 2))
+        self.calib_controls = DetectionControlsFrame(
+            right,
+            config=self.app.state.calibration_detection,
+            on_change=self._on_calib_change,
+            color_options=["green", "red", "blue"],
+        )
+        self.calib_controls.grid(row=1, column=0, sticky="ew")
+
+        ttk.Separator(right, orient="horizontal").grid(row=2, column=0, sticky="ew", pady=8)
+
+        ttk.Label(right, text="Target", font=("Helvetica", 14, "bold")).grid(row=3, column=0, sticky="w", pady=(0, 2))
+        self.target_controls = DetectionControlsFrame(
+            right,
+            config=self.app.state.detection,
+            on_change=self._on_target_change,
+            color_options=["red", "blue", "green"],
+        )
+        self.target_controls.grid(row=4, column=0, sticky="ew")
+
+        ttk.Button(right, text="Save", command=self._save).grid(row=5, column=0, sticky="ew", pady=(12, 0))
+
+        self._photo = None
+        self._after_id = None
+        self._running = False
+        self._calib_engine = DetectionEngine(self.app.state.calibration_detection)
+        self._target_engine = DetectionEngine(self.app.state.detection)
+
+    def _on_calib_change(self, config: DetectionConfig) -> None:
+        self.app.state.calibration_detection = config
+        self._calib_engine.config = config
         self.app.set_step_completed("tune")
 
+    def _on_target_change(self, config: DetectionConfig) -> None:
+        self.app.state.detection = config
+        self._target_engine.config = config
+        self.app.set_step_completed("tune")
+
+    def _save(self) -> None:
+        save_state(self.app.state)
+
     def on_show(self) -> None:
-        self.tuner.set_config(self.app.state.detection)
-        self.tuner.start()
+        self.calib_controls.set_config(self.app.state.calibration_detection)
+        self.target_controls.set_config(self.app.state.detection)
+        self._calib_engine.config = self.app.state.calibration_detection
+        self._target_engine.config = self.app.state.detection
+        self._running = True
+        self._loop()
 
     def on_hide(self) -> None:
-        self.tuner.stop()
+        self._running = False
+        if self._after_id is not None:
+            try:
+                self.after_cancel(self._after_id)
+            except Exception:
+                pass
+            self._after_id = None
+
+    def _loop(self) -> None:
+        if not self._running:
+            return
+        frame = self.app.camera_service.read()
+        if frame is not None:
+            show = frame.copy()
+            calib_result = self._calib_engine.detect(frame)
+            target_result = self._target_engine.detect(frame)
+            if self.app.state.calibration_detection.overlay == "on":
+                show = DetectionEngine.overlay(show, calib_result, color=self._CALIB_COLOR)
+            if self.app.state.detection.overlay == "on":
+                show = DetectionEngine.overlay(show, target_result, color=self._TARGET_COLOR)
+            self.calib_controls.update_status(calib_result)
+            self.target_controls.update_status(target_result)
+            self._photo = frame_to_photoimage(show, max(1, self.preview.winfo_width()), max(1, self.preview.winfo_height()))
+            self.preview.configure(image=self._photo)
+        self._after_id = self.after(33, self._loop)
 
 
 class TrackPage(BasePage):
@@ -481,6 +620,7 @@ class SettingsPage(BasePage):
             "max_displacement": tk.StringVar(value=str(self.app.state.motion.max_displacement)),
             "acceleration": tk.StringVar(value=str(self.app.state.motion.acceleration)),
             "deceleration": tk.StringVar(value=str(self.app.state.motion.deceleration)),
+            "speed": tk.StringVar(value=str(self.app.state.motion.speed)),
             "max_torque": tk.StringVar(value=str(self.app.state.motion.max_torque)),
             "tracking_gain": tk.StringVar(value=str(self.app.state.motion.tracking_gain)),
             "lock_tolerance_px": tk.StringVar(value=str(self.app.state.motion.lock_tolerance_px)),
@@ -493,6 +633,7 @@ class SettingsPage(BasePage):
             ("Max Displacement", "max_displacement"),
             ("Acceleration", "acceleration"),
             ("Deceleration", "deceleration"),
+            ("Speed", "speed"),
             ("Max Torque", "max_torque"),
             ("Tracking Gain", "tracking_gain"),
             ("Lock Tolerance Px", "lock_tolerance_px"),
@@ -518,6 +659,7 @@ class SettingsPage(BasePage):
         motion.max_displacement = safe_float(self.vars["max_displacement"].get(), motion.max_displacement)
         motion.acceleration = safe_float(self.vars["acceleration"].get(), motion.acceleration)
         motion.deceleration = safe_float(self.vars["deceleration"].get(), motion.deceleration)
+        motion.speed = safe_float(self.vars["speed"].get(), motion.speed)
         motion.max_torque = safe_float(self.vars["max_torque"].get(), motion.max_torque)
         motion.tracking_gain = safe_float(self.vars["tracking_gain"].get(), motion.tracking_gain)
         motion.lock_tolerance_px = safe_float(self.vars["lock_tolerance_px"].get(), motion.lock_tolerance_px)
@@ -638,11 +780,12 @@ class LaserTrackerApp(tk.Tk):
         self.camera_service.set_index(device.camera_index or 0)
         if device.board_connection.lower() == "ethernet":
             info = self.controller.open_ethernet(device.ethernet_ip, device.ethernet_port)
-            self.controller.startup(pid="high")
         else:
             info = self.controller.open_usb(self.state.device.usb_com_index)
-            self.controller.startup(pid="high")
         return info
+
+    def startup_controller(self) -> None:
+        self.controller.startup(pid="high")
 
     def load_models(self) -> None:
         path = Path(self.state.model_path)

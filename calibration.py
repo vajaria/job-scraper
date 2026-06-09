@@ -11,7 +11,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from laserTracker_UI import DetectionConfig, DetectionEngine
-from utils import GalilController
+from utils import AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, GalilController
 
 
 @dataclass
@@ -25,8 +25,8 @@ class CalibrationSample:
 
 @dataclass
 class CalibrationSettings:
-    arm1_values: Sequence[float] = field(default_factory=lambda: np.linspace(-90, 0, 10))
-    arm2_values: Sequence[float] = field(default_factory=lambda: np.linspace(-90, 0, 10))
+    arm1_values: Sequence[float] = field(default_factory=lambda: np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, 10))
+    arm2_values: Sequence[float] = field(default_factory=lambda: np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, 10))
     settle_seconds: float = 0.25
     capture_attempts: int = 10
     attempt_delay: float = 0.05
@@ -136,7 +136,7 @@ def collect_dataset(
 
             count += 1
             emit(f"[{count}/{total}] Move ordered: arm1={a1:.3f}, arm2={a2:.3f}")
-            controller.safe_move("AB", float(a1), float(a2), wait=False)
+            controller.safe_move("AB", float(a1), float(a2), wait=True)
             emit("Move executed")
             time.sleep(settle_seconds)
             if float(a2) == float(next(iter(arm2_values))):

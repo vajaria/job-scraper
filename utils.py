@@ -35,6 +35,10 @@ except Exception:  # pragma: no cover - optional dependency
 CONFIG_FILE = Path.home() / ".laser_tracker_settings.json"
 DEFAULT_MODEL_FILE = Path.home() / ".laser_tracker_inverse_models.npz"
 
+# Software travel limits in mm (converted to counts by * 1000 inside safe_move)
+AXIS_LIMIT_LOW_MM: float = -50.0
+AXIS_LIMIT_HIGH_MM: float = 5.0
+
 
 class GalilError(Exception):
     """Raised when a Galil command times out or the controller rejects it."""
@@ -73,6 +77,7 @@ class MotionSettings:
     max_displacement: float = 50.0
     acceleration: float = 500000.0
     deceleration: float = 500000.0
+    speed: float = 600000.0
     max_torque: float = 5.0
     fire_output_bit: int = 1
     tracking_gain: float = 0.15
@@ -84,7 +89,8 @@ class MotionSettings:
 @dataclass
 class AppState:
     device: DeviceSelection = field(default_factory=DeviceSelection)
-    detection: DetectionConfig = field(default_factory=DetectionConfig)
+    detection: DetectionConfig = field(default_factory=DetectionConfig)  # target laser
+    calibration_detection: DetectionConfig = field(default_factory=lambda: DetectionConfig(color="green"))
     motion: MotionSettings = field(default_factory=MotionSettings)
     model_path: str = str(DEFAULT_MODEL_FILE)
     inverse_method: str = "poly"
@@ -94,6 +100,7 @@ class AppState:
         return {
             "device": asdict(self.device),
             "detection": asdict(self.detection),
+            "calibration_detection": asdict(self.calibration_detection),
             "motion": asdict(self.motion),
             "model_path": self.model_path,
             "inverse_method": self.inverse_method,
@@ -105,7 +112,7 @@ class AppState:
         state = cls()
         if not data:
             return state
-        for key in ("device", "detection", "motion"):
+        for key in ("device", "detection", "calibration_detection", "motion"):
             if key in data and isinstance(data[key], dict):
                 target = getattr(state, key)
                 for field_name, value in data[key].items():
@@ -135,6 +142,7 @@ class GalilController:
         self._mock = gclib is None
         self._connection_label = "disconnected"
         self.command_log: List[str] = []
+        self._motion_settings = MotionSettings()
 
         if not self._mock:
             self._g = gclib.py()  # type: ignore[attr-defined]
@@ -225,18 +233,19 @@ class GalilController:
         self.command(f"CB {int(bit)}")
 
     def apply_motion_settings(self, settings: MotionSettings) -> None:
-        # Conservative defaults; intentionally simple wrappers.
+        self._motion_settings = settings
         self.command(f"AC {settings.acceleration},{settings.acceleration}")
         self.command(f"DC {settings.deceleration},{settings.deceleration}")
         self.command(f"TK {settings.max_torque},{settings.max_torque}")
+        self.command(f"SP {int(settings.speed)},{int(settings.speed)}")
 
     def safe_move(self, axis: str, value1_mm: float = 0.0, value2_mm: float = 0.0, wait: bool = False) -> None:
         axis = axis.upper()
         value1 = int(round(value1_mm * 1000))
         value2 = int(round(value2_mm * 1000))
 
-        high = int(round(5 * 1000))
-        low = int(round(-94 * 1000))
+        high = int(round(AXIS_LIMIT_HIGH_MM * 1000))
+        low = int(round(AXIS_LIMIT_LOW_MM * 1000))
 
         if axis in ("A", "AB") and not (low <= value1 <= high):
             raise MotionError(f"A move out of safe range: {value1_mm} mm")
@@ -272,7 +281,7 @@ class GalilController:
         self.command("KI0.5,0.5")
         self.command("FV0,0")
         self.command("FA1.25,1.25")
-        self.command("SP600000,600000")
+        self.command(f"SP{int(self._motion_settings.speed)},{int(self._motion_settings.speed)}")
 
     def low_pid(self) -> None:
         self.command("MO")
@@ -391,10 +400,83 @@ class GalilController:
         self.home_axis("A")
         self.home_axis("B")
 
+    def move_until_stall(
+        self,
+        direction: int = 1,
+        jog_speed: float = 1000.0,
+        tl: float = 1.8,
+        torque_frac_of_tl: float = 0.85,
+        vel_eps: float = 50.0,
+        err_thresh: float = 3000.0,
+        pos_eps: float = 2.0,
+        hold_s: float = 0.1,
+        poll_s: float = 0.01,
+        timeout_s: float = 30.0,
+    ) -> None:
+        """Jog both axes until they stall against a hard stop.
+
+        Stall is confirmed when all of the following persist for hold_s:
+          - |TV| <= vel_eps  (velocity near zero)
+          - |TT| >= torque_thresh  OR  |TE| >= err_thresh  OR  TP not changing
+        """
+        for a in ["A", "B"]:
+            torque_thresh = torque_frac_of_tl * tl
+
+            if self._mock:
+                self.command(f"STALL {a}")
+                continue
+
+            self.command(f"SH{a}")
+
+            speed = direction * abs(jog_speed)
+            self.command(f"JG{a}=0")
+            self.command(f"BG{a}")
+            time.sleep(0.5)
+            self.command(f"JG{a}={speed}")
+            self.command(f"BG{a}")
+
+            t0 = time.time()
+            stall_start: Optional[float] = None
+            tp_ref = float(self.command(f"TP{a}"))
+            tp_ref_t = time.time()
+
+            while True:
+                now = time.time()
+                if now - t0 > timeout_s:
+                    self.command(f"ST{a}")
+                    raise GalilError(f"{a} move_until_stall timeout after {timeout_s}s")
+
+                tv = float(self.command(f"TV{a}"))
+                te = float(self.command(f"TE{a}"))
+                tt = float(self.command(f"TT{a}"))
+                tp = float(self.command(f"TP{a}"))
+
+                dt = now - tp_ref_t
+                dtp = abs(tp - tp_ref)
+                tp_frozen = (dt >= hold_s) and (dtp < pos_eps)
+                vel_low = abs(tv) <= vel_eps
+                effort_high = (abs(tt) >= torque_thresh) or (abs(te) >= err_thresh)
+                stalled_now = vel_low and (effort_high or tp_frozen)
+
+                if stalled_now:
+                    if stall_start is None:
+                        stall_start = now
+                    elif (now - stall_start) >= hold_s:
+                        break
+                else:
+                    stall_start = None
+                    if dt >= hold_s:
+                        tp_ref = tp
+                        tp_ref_t = now
+
+                time.sleep(poll_s)
+
+            self.command(f"ST{a}")
+
     def startup(self, pid: str = "high") -> None:
-        """Full bring-up: PID/configuration, calibration, then homing."""
+        """Full bring-up: calibration, stall-find hard stops, then home."""
         self.calibration(pid=pid)
-        time.sleep(0.5)
+        self.move_until_stall(direction=1, jog_speed=3000, tl=1.8, torque_frac_of_tl=0.85)
         self.homing()
 
 
@@ -524,6 +606,8 @@ def frame_to_photoimage(frame: np.ndarray, width: int, height: int) -> ImageTk.P
 
 __all__ = [
     "AppState",
+    "AXIS_LIMIT_HIGH_MM",
+    "AXIS_LIMIT_LOW_MM",
     "CONFIG_FILE",
     "DEFAULT_MODEL_FILE",
     "DetectionConfig",

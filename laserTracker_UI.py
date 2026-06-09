@@ -120,15 +120,13 @@ class DetectionEngine:
         raise ValueError("method must be 'diff' or 'hsv'")
 
     @staticmethod
-    def overlay(frame: np.ndarray, result: DetectionResult) -> np.ndarray:
+    def overlay(frame: np.ndarray, result: DetectionResult, color: Tuple[int, int, int] = (255, 0, 0)) -> np.ndarray:
         view = frame.copy()
         if not result.found:
-            cv2.putText(view, "No laser dot detected", (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
             return view
-
-        cv2.rectangle(view, (result.x, result.y), (result.x + result.w, result.y + result.h), (255, 0, 0), 2)
-        cv2.circle(view, (result.cx, result.cy), 3, (255, 0, 0), -1)
-        cv2.putText(view, f"({result.cx}, {result.cy})", (result.x, max(0, result.y - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 0), 2)
+        cv2.rectangle(view, (result.x, result.y), (result.x + result.w, result.y + result.h), color, 2)
+        cv2.circle(view, (result.cx, result.cy), 3, color, -1)
+        cv2.putText(view, f"({result.cx}, {result.cy})", (result.x, max(0, result.y - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
         return view
 
 
@@ -296,4 +294,103 @@ class DetectionTunerFrame(ttk.Frame):
         self._after_id = self.after(33, self._loop)
 
 
-__all__ = ["DetectionConfig", "DetectionEngine", "DetectionResult", "DetectionTunerFrame"]
+class DetectionControlsFrame(ttk.Frame):
+    """Controls-only panel for one DetectionConfig — no preview, no Start/Stop."""
+
+    def __init__(
+        self,
+        master,
+        config: Optional[DetectionConfig] = None,
+        on_change: Optional[Callable[[DetectionConfig], None]] = None,
+        color_options: Optional[list] = None,
+        **kwargs,
+    ):
+        super().__init__(master, **kwargs)
+        self.on_change = on_change
+        self.config = config or DetectionConfig()
+        self.engine = DetectionEngine(self.config)
+        color_options = color_options or ["red", "green", "blue"]
+
+        self.columnconfigure(1, weight=1)
+
+        self.var_color = tk.StringVar(value=self.config.color)
+        self.var_method = tk.StringVar(value=self.config.method)
+        self.var_blur = tk.IntVar(value=self.config.blur_ksize)
+        self.var_min_abs = tk.IntVar(value=self.config.min_abs_brightness)
+        self.var_thresh = tk.DoubleVar(value=self.config.thresh_percent)
+        self.var_area_min = tk.StringVar(value=str(self.config.area_min))
+        self.var_area_max = tk.StringVar(value=str(self.config.area_max))
+        self.var_display = tk.StringVar(value=self.config.display)
+        self.var_overlay = tk.StringVar(value=self.config.overlay)
+
+        row = 0
+        row = self._combo(row, "Color", self.var_color, color_options)
+        row = self._combo(row, "Method", self.var_method, ["diff", "hsv"])
+        row = self._slider(row, "Blur", self.var_blur, 1, 31)
+        row = self._slider(row, "Min Brightness", self.var_min_abs, 0, 255)
+        row = self._slider(row, "Thresh %", self.var_thresh, 50, 100)
+        row = self._pair(row, "Area Min", self.var_area_min, "Area Max", self.var_area_max)
+        row = self._combo(row, "Display", self.var_display, ["image", "mask"])
+        row = self._combo(row, "Overlay", self.var_overlay, ["on", "off"])
+
+        self.status = ttk.Label(self, text="", justify="left")
+        self.status.grid(row=row, column=0, columnspan=2, sticky="ew", padx=6, pady=(6, 0))
+
+    def _combo(self, row: int, label: str, var, values: list) -> int:
+        ttk.Label(self, text=label).grid(row=row, column=0, sticky="w", padx=6, pady=(4, 2))
+        cb = ttk.Combobox(self, textvariable=var, values=values, state="readonly")
+        cb.grid(row=row, column=1, sticky="ew", padx=6, pady=(4, 2))
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._sync_config())
+        return row + 1
+
+    def _slider(self, row: int, label: str, var, frm, to) -> int:
+        ttk.Label(self, text=label).grid(row=row, column=0, sticky="w", padx=6, pady=(4, 2))
+        s = ttk.Scale(self, variable=var, from_=frm, to=to)
+        s.grid(row=row, column=1, sticky="ew", padx=6, pady=(4, 2))
+        s.bind("<Motion>", lambda _e: self._sync_config())
+        s.bind("<ButtonRelease-1>", lambda _e: self._sync_config())
+        return row + 1
+
+    def _pair(self, row: int, label1: str, var1, label2: str, var2) -> int:
+        ttk.Label(self, text=label1).grid(row=row, column=0, sticky="w", padx=6, pady=(4, 2))
+        ttk.Entry(self, textvariable=var1).grid(row=row, column=1, sticky="ew", padx=6, pady=(4, 2))
+        ttk.Label(self, text=label2).grid(row=row + 1, column=0, sticky="w", padx=6, pady=(4, 2))
+        ttk.Entry(self, textvariable=var2).grid(row=row + 1, column=1, sticky="ew", padx=6, pady=(4, 2))
+        return row + 2
+
+    def _sync_config(self) -> None:
+        self.config.color = self.var_color.get().lower()
+        self.config.method = self.var_method.get().lower()
+        self.config.blur_ksize = safe_int(str(self.var_blur.get()), self.config.blur_ksize)
+        self.config.min_abs_brightness = safe_int(str(self.var_min_abs.get()), self.config.min_abs_brightness)
+        self.config.thresh_percent = safe_float(str(self.var_thresh.get()), self.config.thresh_percent)
+        self.config.area_min = safe_float(self.var_area_min.get(), self.config.area_min)
+        self.config.area_max = safe_float(self.var_area_max.get(), self.config.area_max)
+        self.config.display = self.var_display.get().lower()
+        self.config.overlay = self.var_overlay.get().lower()
+        self.engine.config = self.config
+        if self.on_change is not None:
+            self.on_change(self.config)
+
+    def set_config(self, config: DetectionConfig) -> None:
+        self.config = config
+        self.engine.config = config
+        self.var_color.set(config.color)
+        self.var_method.set(config.method)
+        self.var_blur.set(config.blur_ksize)
+        self.var_min_abs.set(config.min_abs_brightness)
+        self.var_thresh.set(config.thresh_percent)
+        self.var_area_min.set(str(config.area_min))
+        self.var_area_max.set(str(config.area_max))
+        self.var_display.set(config.display)
+        self.var_overlay.set(config.overlay)
+        self._sync_config()
+
+    def update_status(self, result: DetectionResult) -> None:
+        if result.found:
+            self.status.configure(text=f"Found  ({result.cx}, {result.cy})  score {result.score:.1f}")
+        else:
+            self.status.configure(text="Not found")
+
+
+__all__ = ["DetectionConfig", "DetectionControlsFrame", "DetectionEngine", "DetectionResult", "DetectionTunerFrame"]
