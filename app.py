@@ -548,15 +548,12 @@ class TrackPage(BasePage):
 
         settings = ttk.LabelFrame(right, text="Tracking")
         settings.pack(fill="x", pady=(10, 0))
-        self.gain_var = tk.StringVar(value=str(self.app.state.motion.tracking_gain))
         self.tolerance_var = tk.StringVar(value=str(self.app.state.motion.lock_tolerance_px))
         self.status_var = tk.StringVar(value="Idle")
         self.arm1_var = tk.StringVar(value="0")
         self.arm2_var = tk.StringVar(value="0")
-        ttk.Label(settings, text="Gain").grid(row=0, column=0, sticky="w", padx=8, pady=4)
-        ttk.Entry(settings, textvariable=self.gain_var).grid(row=0, column=1, sticky="ew", padx=8, pady=4)
-        ttk.Label(settings, text="Lock tolerance px").grid(row=1, column=0, sticky="w", padx=8, pady=4)
-        ttk.Entry(settings, textvariable=self.tolerance_var).grid(row=1, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Label(settings, text="Lock tolerance px").grid(row=0, column=0, sticky="w", padx=8, pady=4)
+        ttk.Entry(settings, textvariable=self.tolerance_var).grid(row=0, column=1, sticky="ew", padx=8, pady=4)
         ttk.Label(settings, text="Arm 1").grid(row=2, column=0, sticky="w", padx=8, pady=4)
         ttk.Entry(settings, textvariable=self.arm1_var).grid(row=2, column=1, sticky="ew", padx=8, pady=4)
         ttk.Label(settings, text="Arm 2").grid(row=3, column=0, sticky="w", padx=8, pady=4)
@@ -569,6 +566,7 @@ class TrackPage(BasePage):
         self._after_id = None
         self._running = False
         self._detector = DetectionEngine(self.app.state.detection)
+        self._last_desired_arms: Optional[tuple] = None
         self._tracking_loop()
 
     def on_show(self) -> None:
@@ -578,7 +576,6 @@ class TrackPage(BasePage):
         self._running = False
 
     def save_params(self) -> None:
-        self.app.state.motion.tracking_gain = safe_float(self.gain_var.get(), self.app.state.motion.tracking_gain)
         self.app.state.motion.lock_tolerance_px = safe_float(self.tolerance_var.get(), self.app.state.motion.lock_tolerance_px)
         save_state(self.app.state)
         self.status_var.set("Tracking params saved")
@@ -588,6 +585,9 @@ class TrackPage(BasePage):
             messagebox.showwarning("Not connected", "Connect the controller first.")
             return
         try:
+            if self.mode_var.get() == "lock_fire" and self._last_desired_arms is not None:
+                a1, a2 = self._last_desired_arms
+                self.app.controller.safe_move("AB", a1, a2, wait=True)
             self.app.controller.pulse_output(self.app.state.motion.fire_output_bit, pulse_seconds=0.05)
             self.status_var.set("Fire pulse sent")
         except Exception as exc:
@@ -605,19 +605,18 @@ class TrackPage(BasePage):
                     center_x = frame.shape[1] / 2.0
                     center_y = frame.shape[0] / 2.0
                     desired_arms = inverse_predict(self.app.models, result.cx, result.cy, method=self.app.state.inverse_method)
-                    gain = self.app.state.motion.tracking_gain
-                    try:
-                        self.app.controller.safe_move("AB", desired_arms[0] * gain, desired_arms[1] * gain, wait=False)
-                    except Exception:
-                        pass
+                    self._last_desired_arms = (desired_arms[0], desired_arms[1])
+                    if self.mode_var.get() == "continuous":
+                        try:
+                            self.app.controller.safe_move("AB", desired_arms[0], desired_arms[1], wait=False)
+                        except Exception:
+                            pass
                     err = ((result.cx - center_x) ** 2 + (result.cy - center_y) ** 2) ** 0.5
                     self.status_var.set(
                         f"Mode: {self.mode_var.get()}\n"
                         f"Laser: ({result.cx}, {result.cy})  Center: ({center_x:.0f}, {center_y:.0f})\n"
                         f"Error: {err:.1f} px  Model: {self.app.state.inverse_method}"
                     )
-                    if self.mode_var.get() == "lock_fire" and err <= self.app.state.motion.lock_tolerance_px:
-                        self.fire()
                 else:
                     self.status_var.set("Waiting for target")
 
@@ -645,7 +644,6 @@ class SettingsPage(BasePage):
             "deceleration": tk.StringVar(value=str(self.app.state.motion.deceleration)),
             "speed": tk.StringVar(value=str(self.app.state.motion.speed)),
             "max_torque": tk.StringVar(value=str(self.app.state.motion.max_torque)),
-            "tracking_gain": tk.StringVar(value=str(self.app.state.motion.tracking_gain)),
             "lock_tolerance_px": tk.StringVar(value=str(self.app.state.motion.lock_tolerance_px)),
             "fire_output_bit": tk.StringVar(value=str(self.app.state.motion.fire_output_bit)),
             "model_path": tk.StringVar(value=str(self.app.state.model_path)),
@@ -658,7 +656,6 @@ class SettingsPage(BasePage):
             ("Deceleration", "deceleration"),
             ("Speed", "speed"),
             ("Max Torque", "max_torque"),
-            ("Tracking Gain", "tracking_gain"),
             ("Lock Tolerance Px", "lock_tolerance_px"),
             ("Fire Output Bit", "fire_output_bit"),
             ("Model Path", "model_path"),
@@ -684,7 +681,6 @@ class SettingsPage(BasePage):
         motion.deceleration = safe_float(self.vars["deceleration"].get(), motion.deceleration)
         motion.speed = safe_float(self.vars["speed"].get(), motion.speed)
         motion.max_torque = safe_float(self.vars["max_torque"].get(), motion.max_torque)
-        motion.tracking_gain = safe_float(self.vars["tracking_gain"].get(), motion.tracking_gain)
         motion.lock_tolerance_px = safe_float(self.vars["lock_tolerance_px"].get(), motion.lock_tolerance_px)
         motion.fire_output_bit = safe_int(self.vars["fire_output_bit"].get(), motion.fire_output_bit)
         self.app.state.model_path = self.vars["model_path"].get().strip() or self.app.state.model_path

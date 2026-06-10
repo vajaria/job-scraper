@@ -80,7 +80,6 @@ class MotionSettings:
     speed: float = 4000 * 1000.0
     max_torque: float = 5.0
     fire_output_bit: int = 1
-    tracking_gain: float = 0.15
     lock_tolerance_px: float = 12.0
     red_channel: str = "red"
     blue_channel: str = "blue"
