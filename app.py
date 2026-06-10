@@ -804,7 +804,7 @@ class LaserTrackerApp(tk.Tk):
         return info
 
     def startup_controller(self) -> None:
-        self.controller.startup(pid="high")
+        self.controller.startup()
 
     def load_models(self) -> None:
         path = Path(self.state.model_path)
