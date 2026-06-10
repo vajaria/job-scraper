@@ -290,15 +290,6 @@ class GalilController:
         self.command("FA1.25,1.25")
         self.command(f"SP{int(self._motion_settings.speed)},{int(self._motion_settings.speed)}")
 
-    def low_pid(self) -> None:
-        self.command("MO")
-        self.command("KD20,20")
-        self.command("KP5,5")
-        self.command("KI0,0")
-        self.command("FV0,0")
-        self.command("FA0,0")
-        self.command("SP60000,60000")
-
     def calibrate_axis(self, axis: str, timeout_s: float = 35.0) -> None:
         """Run commutation calibration for axis A or B."""
         axis = axis.upper()
@@ -383,16 +374,9 @@ class GalilController:
                     self.command(f"ST{a}")
                     pending.discard(a)
 
-    def calibration(self, pid: str = "high") -> None:
+    def calibration(self) -> None:
         """Configure PID and calibrate both axes in parallel."""
-        pid = pid.lower().strip()
-        if pid == "high":
-            self.high_pid()
-        elif pid == "low":
-            self.low_pid()
-        else:
-            raise ValueError("pid must be 'high' or 'low'")
-
+        self.high_pid()
         time.sleep(0.1)
         self.calibrate_axes()
 
@@ -579,9 +563,9 @@ class GalilController:
 
             time.sleep(poll_s)
 
-    def startup(self, pid: str = "high") -> None:
+    def startup(self) -> None:
         """Full bring-up: calibration, stall-find hard stops, then home."""
-        self.calibration(pid=pid)
+        self.calibration()
         self.move_until_stall(direction=1, jog_speed=3000, tl=1.8, torque_frac_of_tl=0.85)
         self.homing()
 
@@ -683,16 +667,16 @@ def safe_int(text: str, default: int) -> int:
 # Compatibility wrappers
 # -----------------------------------------------------------------------------
 
-def calibration(controller: GalilController, pid: str = "high") -> None:
-    controller.calibration(pid=pid)
+def calibration(controller: GalilController) -> None:
+    controller.calibration()
 
 
 def homing(controller: GalilController) -> None:
     controller.homing()
 
 
-def startup(controller: GalilController, pid: str = "high") -> None:
-    controller.startup(pid=pid)
+def startup(controller: GalilController) -> None:
+    controller.startup()
 
 
 def safe_move(controller: GalilController, axis: str, value1_mm: float = 0.0, value2_mm: float = 0.0, wait: bool = False) -> None:
