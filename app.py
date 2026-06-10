@@ -145,6 +145,8 @@ class SetupPage(BasePage):
         ttk.Button(btns, text="Save Settings", command=self.save_settings).grid(row=1, column=1, sticky="ew", padx=(4, 0), pady=(0, 4))
         self.startup_button = ttk.Button(btns, text="Startup", command=self.run_startup)
         self.startup_button.grid(row=2, column=0, sticky="ew", padx=(0, 4))
+        self.status = ttk.Label(left, text="Not connected", foreground="#555")
+        self.status.grid(row=12, column=0, sticky="w", pady=(8, 0))
         left.columnconfigure(0, weight=1)
 
         # --- Center: live camera preview ---
@@ -161,9 +163,6 @@ class SetupPage(BasePage):
         self.previous = tk.Text(right, height=18, width=42)
         self.previous.pack(fill="both", expand=True, pady=(10, 0))
         self.previous.configure(state="disabled")
-
-        self.status = ttk.Label(right, text="Not connected")
-        self.status.pack(anchor="w", pady=(10, 0))
 
         self.sync_from_state()
 
@@ -209,7 +208,10 @@ class SetupPage(BasePage):
             self.status.configure(text=f"Detected camera {camera}; no USB ports reported")
 
     def override_settings(self) -> None:
-        self.app.state.device.camera_index = safe_int(self.camera_var.get(), 0)
+        new_camera_index = safe_int(self.camera_var.get(), 0)
+        if new_camera_index != self.app.state.device.camera_index:
+            self.app.camera_service.set_index(new_camera_index)
+        self.app.state.device.camera_index = new_camera_index
         self.app.state.device.board_connection = self.connection_var.get() or "USB"
         self.app.state.device.usb_com_index = self.usb_index_var.get() or "COM-1"
         self.app.state.device.ethernet_ip = self.ip_var.get().strip() or self.app.state.device.ethernet_ip
