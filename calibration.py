@@ -128,8 +128,9 @@ def collect_dataset(
     total = len(arm1_values) * len(arm2_values)
     count = 0
 
-    for a1 in arm1_values:
-        for a2 in arm2_values:
+    for pass_idx, a1 in enumerate(arm1_values):
+        arm2_pass = list(arm2_values) if pass_idx % 2 == 0 else list(reversed(arm2_values))
+        for a2 in arm2_pass:
             if stop_event is not None and stop_event.is_set():
                 emit("Calibration cancelled.")
                 break
