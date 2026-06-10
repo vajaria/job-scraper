@@ -77,7 +77,7 @@ class MotionSettings:
     max_displacement: float = 50.0
     acceleration: float = 2500 * 1000.0
     deceleration: float = 2500 * 1000.0
-    speed: float = 4000 * 1000.0
+    speed: float = 10 * 1000 * 1000.0
     max_torque: float = 5.0
     fire_output_bit: int = 1
     lock_tolerance_px: float = 12.0
