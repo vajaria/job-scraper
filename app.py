@@ -602,17 +602,18 @@ class TrackPage(BasePage):
                 result = self._detector.detect(frame)
                 show = self._detector.overlay(frame, result)
                 if result.found and self.app.models is not None and self.app.controller is not None:
-                    target_x = frame.shape[1] / 2.0
-                    target_y = frame.shape[0] / 2.0
-                    desired_arms = inverse_predict(self.app.models, target_x, target_y, method=self.app.state.inverse_method)
+                    center_x = frame.shape[1] / 2.0
+                    center_y = frame.shape[0] / 2.0
+                    desired_arms = inverse_predict(self.app.models, result.cx, result.cy, method=self.app.state.inverse_method)
+                    gain = self.app.state.motion.tracking_gain
                     try:
-                        self.app.controller.safe_move("AB", desired_arms[0], desired_arms[1], wait=False)
+                        self.app.controller.safe_move("AB", desired_arms[0] * gain, desired_arms[1] * gain, wait=False)
                     except Exception:
                         pass
-                    err = ((result.cx - target_x) ** 2 + (result.cy - target_y) ** 2) ** 0.5
+                    err = ((result.cx - center_x) ** 2 + (result.cy - center_y) ** 2) ** 0.5
                     self.status_var.set(
                         f"Mode: {self.mode_var.get()}\n"
-                        f"Laser: ({result.cx}, {result.cy})  Target: ({target_x:.0f}, {target_y:.0f})\n"
+                        f"Laser: ({result.cx}, {result.cy})  Center: ({center_x:.0f}, {center_y:.0f})\n"
                         f"Error: {err:.1f} px  Model: {self.app.state.inverse_method}"
                     )
                     if self.mode_var.get() == "lock_fire" and err <= self.app.state.motion.lock_tolerance_px:
