@@ -269,10 +269,15 @@ class GalilController:
             raise MotionError("Axis must be 'A', 'B', or 'AB'")
 
         if wait:
-            if "A" in axis:
-                self.command("AMA")
-            if "B" in axis:
-                self.command("AMB")
+            check_a = axis in ("A", "AB")
+            check_b = axis in ("B", "AB")
+            deadline = time.time() + 30.0
+            while time.time() < deadline:
+                a_done = (not check_a) or int(float(self.query("MG _BGA"))) == 0
+                b_done = (not check_b) or int(float(self.query("MG _BGB"))) == 0
+                if a_done and b_done:
+                    break
+                time.sleep(0.01)
 
     # ------------------------------------------------------------------
     # Setup routines
