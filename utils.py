@@ -216,7 +216,10 @@ class GalilController:
             return ":"
         self._require_controller()
         assert self._g is not None
-        return self._g.GCommand(text)
+        try:
+            return self._g.GCommand(text)
+        except Exception as exc:
+            raise GalilError(f"Command '{text}' failed: {exc}") from exc
 
     def query(self, text: str) -> str:
         return self.command(text)
@@ -483,10 +486,15 @@ class GalilController:
             tp = float(self.query(f"TP {a}"))
             rp = float(self.query(f"RP {a}"))
             self.command(f"DP{a}={int(tp - rp)}")
+        self.command("SHAB")
         self.command("PAA=0")
         self.command("PAB=0")
         self.command("BGAB")
-        time.sleep(1.0)
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if int(float(self.query("MG _BGA"))) == 0 and int(float(self.query("MG _BGB"))) == 0:
+                break
+            time.sleep(0.01)
 
     def homing(self) -> None:
         """Home both axes A and B in parallel."""
