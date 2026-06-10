@@ -36,7 +36,7 @@ CONFIG_FILE = Path.home() / ".laser_tracker_settings.json"
 DEFAULT_MODEL_FILE = Path.home() / ".laser_tracker_inverse_models.npz"
 
 # Software travel limits in mm (converted to counts by * 1000 inside safe_move)
-AXIS_LIMIT_LOW_MM: float = -50.0
+AXIS_LIMIT_LOW_MM: float = -90.0
 AXIS_LIMIT_HIGH_MM: float = 5.0
 
 
