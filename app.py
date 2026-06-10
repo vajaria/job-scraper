@@ -437,7 +437,20 @@ class TunePage(BasePage):
         )
         self.target_controls.grid(row=4, column=0, sticky="ew")
 
-        ttk.Button(right, text="Save", command=self._save).grid(row=5, column=0, sticky="ew", pady=(12, 0))
+        ttk.Separator(right, orient="horizontal").grid(row=5, column=0, sticky="ew", pady=(8, 4))
+        view_frame = ttk.Frame(right)
+        view_frame.grid(row=6, column=0, sticky="ew")
+        view_frame.columnconfigure(1, weight=1)
+        self.var_display = tk.StringVar(value="image")
+        self.var_overlay = tk.StringVar(value="on")
+        ttk.Label(view_frame, text="Display").grid(row=0, column=0, sticky="w", padx=6, pady=4)
+        cb_display = ttk.Combobox(view_frame, textvariable=self.var_display, values=["image", "mask"], state="readonly")
+        cb_display.grid(row=0, column=1, sticky="ew", padx=6, pady=4)
+        ttk.Label(view_frame, text="Overlay").grid(row=1, column=0, sticky="w", padx=6, pady=4)
+        cb_overlay = ttk.Combobox(view_frame, textvariable=self.var_overlay, values=["on", "off"], state="readonly")
+        cb_overlay.grid(row=1, column=1, sticky="ew", padx=6, pady=4)
+
+        ttk.Button(right, text="Save", command=self._save).grid(row=7, column=0, sticky="ew", pady=(12, 0))
 
         self._photo = None
         self._after_id = None
@@ -480,13 +493,20 @@ class TunePage(BasePage):
             return
         frame = self.app.camera_service.read()
         if frame is not None:
-            show = frame.copy()
             calib_result = self._calib_engine.detect(frame)
             target_result = self._target_engine.detect(frame)
-            if self.app.state.calibration_detection.overlay == "on":
+
+            if self.var_display.get() == "mask":
+                show = np.zeros_like(frame)
+                show[calib_result.mask > 0] = self._CALIB_COLOR
+                show[target_result.mask > 0] = self._TARGET_COLOR
+            else:
+                show = frame.copy()
+
+            if self.var_overlay.get() == "on":
                 show = DetectionEngine.overlay(show, calib_result, color=self._CALIB_COLOR)
-            if self.app.state.detection.overlay == "on":
                 show = DetectionEngine.overlay(show, target_result, color=self._TARGET_COLOR)
+
             self.calib_controls.update_status(calib_result)
             self.target_controls.update_status(target_result)
             self._photo = frame_to_photoimage(show, max(1, self.preview.winfo_width()), max(1, self.preview.winfo_height()))

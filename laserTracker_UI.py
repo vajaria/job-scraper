@@ -320,8 +320,6 @@ class DetectionControlsFrame(ttk.Frame):
         self.var_thresh = tk.DoubleVar(value=self.config.thresh_percent)
         self.var_area_min = tk.StringVar(value=str(self.config.area_min))
         self.var_area_max = tk.StringVar(value=str(self.config.area_max))
-        self.var_display = tk.StringVar(value=self.config.display)
-        self.var_overlay = tk.StringVar(value=self.config.overlay)
 
         row = 0
         row = self._combo(row, "Color", self.var_color, color_options)
@@ -330,8 +328,6 @@ class DetectionControlsFrame(ttk.Frame):
         row = self._slider(row, "Min Brightness", self.var_min_abs, 0, 255)
         row = self._slider(row, "Thresh %", self.var_thresh, 50, 100)
         row = self._pair(row, "Area Min", self.var_area_min, "Area Max", self.var_area_max)
-        row = self._combo(row, "Display", self.var_display, ["image", "mask"])
-        row = self._combo(row, "Overlay", self.var_overlay, ["on", "off"])
 
         self.status = ttk.Label(self, text="", justify="left")
         self.status.grid(row=row, column=0, columnspan=2, sticky="ew", padx=6, pady=(6, 0))
@@ -366,8 +362,6 @@ class DetectionControlsFrame(ttk.Frame):
         self.config.thresh_percent = safe_float(str(self.var_thresh.get()), self.config.thresh_percent)
         self.config.area_min = safe_float(self.var_area_min.get(), self.config.area_min)
         self.config.area_max = safe_float(self.var_area_max.get(), self.config.area_max)
-        self.config.display = self.var_display.get().lower()
-        self.config.overlay = self.var_overlay.get().lower()
         self.engine.config = self.config
         if self.on_change is not None:
             self.on_change(self.config)
@@ -382,8 +376,6 @@ class DetectionControlsFrame(ttk.Frame):
         self.var_thresh.set(config.thresh_percent)
         self.var_area_min.set(str(config.area_min))
         self.var_area_max.set(str(config.area_max))
-        self.var_display.set(config.display)
-        self.var_overlay.set(config.overlay)
         self._sync_config()
 
     def update_status(self, result: DetectionResult) -> None:
