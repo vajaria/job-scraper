@@ -75,9 +75,9 @@ class DetectionConfig:
 class MotionSettings:
     min_displacement: float = 0.0
     max_displacement: float = 50.0
-    acceleration: float = 500000.0
-    deceleration: float = 500000.0
-    speed: float = 600000.0
+    acceleration: float = 2500 * 1000.0
+    deceleration: float = 2500 * 1000.0
+    speed: float = 4000 * 1000.0
     max_torque: float = 5.0
     fire_output_bit: int = 1
     tracking_gain: float = 0.15
