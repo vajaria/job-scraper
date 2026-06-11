@@ -756,7 +756,7 @@ class LaserTrackerApp(tk.Tk):
         self.nav_buttons["Settings"].configure(state="normal")
         self.nav_buttons["Calibrate"].configure(state="normal" if self.step_state["setup"] else "disabled")
         self.nav_buttons["Tune Detection"].configure(state="normal")
-        self.nav_buttons["Track"].configure(state="normal" if self.step_state["tune"] else "disabled")
+        self.nav_buttons["Track"].configure(state="normal" if self.step_state["setup"] else "disabled")
 
     def set_step_completed(self, step: str) -> None:
         self.step_state[step] = True
@@ -778,8 +778,6 @@ class LaserTrackerApp(tk.Tk):
         page = self.pages[name]
         page.show()
         self.status.configure(text=f"{name} page")
-        if name == "Track" and not self.step_state["tune"]:
-            self.status.configure(text="Tune Detection first")
 
     def connect_controller(self) -> str:
         device = self.state.device
