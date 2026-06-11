@@ -587,7 +587,7 @@ class TrackPage(BasePage):
             if self.mode_var.get() == "lock_fire" and self._last_desired_arms is not None:
                 a1, a2 = self._last_desired_arms
                 self.app.controller.safe_move_fast(a1, a2)
-            self.app.controller.pulse_output(self.app.state.motion.fire_output_bit, pulse_seconds=0.05)
+            self.app.controller.pulse_output(1, pulse_seconds=0.05)
             self.status_var.set("Fire pulse sent")
         except Exception as exc:
             messagebox.showerror("Fire failed", str(exc))
@@ -637,26 +637,18 @@ class SettingsPage(BasePage):
         grid = ttk.Frame(frame)
         grid.pack(fill="x", pady=(12, 0))
         self.vars = {
-            "min_displacement": tk.StringVar(value=str(self.app.state.motion.min_displacement)),
-            "max_displacement": tk.StringVar(value=str(self.app.state.motion.max_displacement)),
             "acceleration": tk.StringVar(value=str(self.app.state.motion.acceleration)),
             "deceleration": tk.StringVar(value=str(self.app.state.motion.deceleration)),
             "speed": tk.StringVar(value=str(self.app.state.motion.speed)),
-            "max_torque": tk.StringVar(value=str(self.app.state.motion.max_torque)),
             "lock_tolerance_px": tk.StringVar(value=str(self.app.state.motion.lock_tolerance_px)),
-            "fire_output_bit": tk.StringVar(value=str(self.app.state.motion.fire_output_bit)),
             "model_path": tk.StringVar(value=str(self.app.state.model_path)),
             "inverse_method": tk.StringVar(value=self.app.state.inverse_method),
         }
         labels = [
-            ("Min Displacement", "min_displacement"),
-            ("Max Displacement", "max_displacement"),
             ("Acceleration", "acceleration"),
             ("Deceleration", "deceleration"),
             ("Speed", "speed"),
-            ("Max Torque", "max_torque"),
             ("Lock Tolerance Px", "lock_tolerance_px"),
-            ("Fire Output Bit", "fire_output_bit"),
             ("Model Path", "model_path"),
             ("Inverse Method", "inverse_method"),
         ]
@@ -674,14 +666,10 @@ class SettingsPage(BasePage):
 
     def apply(self) -> None:
         motion = self.app.state.motion
-        motion.min_displacement = safe_float(self.vars["min_displacement"].get(), motion.min_displacement)
-        motion.max_displacement = safe_float(self.vars["max_displacement"].get(), motion.max_displacement)
         motion.acceleration = safe_float(self.vars["acceleration"].get(), motion.acceleration)
         motion.deceleration = safe_float(self.vars["deceleration"].get(), motion.deceleration)
         motion.speed = safe_float(self.vars["speed"].get(), motion.speed)
-        motion.max_torque = safe_float(self.vars["max_torque"].get(), motion.max_torque)
         motion.lock_tolerance_px = safe_float(self.vars["lock_tolerance_px"].get(), motion.lock_tolerance_px)
-        motion.fire_output_bit = safe_int(self.vars["fire_output_bit"].get(), motion.fire_output_bit)
         self.app.state.model_path = self.vars["model_path"].get().strip() or self.app.state.model_path
         self.app.state.inverse_method = self.vars["inverse_method"].get().strip() or self.app.state.inverse_method
         save_state(self.app.state)

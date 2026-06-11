@@ -73,13 +73,9 @@ class DetectionConfig:
 
 @dataclass
 class MotionSettings:
-    min_displacement: float = 0.0
-    max_displacement: float = 50.0
     acceleration: float = 2 * 1000 * 1000.0
     deceleration: float = 2 * 1000 * 1000.0
     speed: float = 15 * 1000 * 1000.0
-    max_torque: float = 5.0
-    fire_output_bit: int = 1
     lock_tolerance_px: float = 12.0
     red_channel: str = "red"
     blue_channel: str = "blue"
@@ -238,7 +234,7 @@ class GalilController:
         self._motion_settings = settings
         self.command(f"AC {settings.acceleration},{settings.acceleration}")
         self.command(f"DC {settings.deceleration},{settings.deceleration}")
-        self.command(f"TK {settings.max_torque},{settings.max_torque}")
+        self.command("TK 5.0,5.0")
         self.command(f"SP {int(settings.speed)},{int(settings.speed)}")
 
     def safe_move_fast(self, value1_mm: float = 0.0, value2_mm: float = 0.0) -> None:
