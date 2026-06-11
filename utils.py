@@ -75,9 +75,9 @@ class DetectionConfig:
 class MotionSettings:
     min_displacement: float = 0.0
     max_displacement: float = 50.0
-    acceleration: float = 2500 * 1000.0
-    deceleration: float = 2500 * 1000.0
-    speed: float = 10 * 1000 * 1000.0
+    acceleration: float = 2 * 1000 * 1000.0
+    deceleration: float = 2 * 1000 * 1000.0
+    speed: float = 15 * 1000 * 1000.0
     max_torque: float = 5.0
     fire_output_bit: int = 1
     lock_tolerance_px: float = 12.0
@@ -142,7 +142,6 @@ class GalilController:
         self._connection_label = "disconnected"
         self.command_log: List[str] = []
         self._motion_settings = MotionSettings()
-        self._axes_running = False  # True after first BG; PA-only updates until stop
 
         if not self._mock:
             self._g = gclib.py()  # type: ignore[attr-defined]
@@ -196,7 +195,6 @@ class GalilController:
                 pass
         self._connected = False
         self._connection_label = "disconnected"
-        self._axes_running = False
 
     def info(self) -> str:
         if self._mock:
@@ -230,7 +228,6 @@ class GalilController:
             self.command("ST")
         except Exception:
             pass
-        self._axes_running = False
 
     def pulse_output(self, bit: int, pulse_seconds: float = 0.05) -> None:
         self.command(f"SB {int(bit)}")
@@ -255,10 +252,6 @@ class GalilController:
             raise MotionError(f"B move out of safe range: {value2_mm} mm")
         self.command(f"PAA={value1}")
         self.command(f"PAB={value2}")
-        self.command("BGAB")
-        if not self._axes_running:
-            self.command("BGAB")
-            self._axes_running = True
 
     def safe_move(self, axis: str, value1_mm: float = 0.0, value2_mm: float = 0.0, wait: bool = False) -> None:
         axis = axis.upper()
@@ -275,20 +268,11 @@ class GalilController:
 
         if axis == "A":
             self.command(f"PAA={value1}")
-            if not self._axes_running:
-                self.command("BGA")
-                self._axes_running = True
         elif axis == "B":
             self.command(f"PAB={value2}")
-            if not self._axes_running:
-                self.command("BGB")
-                self._axes_running = True
         elif axis == "AB":
             self.command(f"PAA={value1}")
             self.command(f"PAB={value2}")
-            if not self._axes_running:
-                self.command("BGAB")
-                self._axes_running = True
         else:
             raise MotionError("Axis must be 'A', 'B', or 'AB'")
 
@@ -302,7 +286,6 @@ class GalilController:
                 if a_done and b_done:
                     break
                 time.sleep(0.01)
-            self._axes_running = False
 
     # ------------------------------------------------------------------
     # Setup routines
@@ -509,6 +492,10 @@ class GalilController:
             if int(float(self.query("MG _BGA"))) == 0 and int(float(self.query("MG _BGB"))) == 0:
                 break
             time.sleep(0.01)
+
+        # Enable Position Tracking mode so subsequent PA commands take effect immediately
+        self.command("PTA=1")
+        self.command("PTB=1")
 
     def homing(self) -> None:
         """Home both axes A and B in parallel."""
