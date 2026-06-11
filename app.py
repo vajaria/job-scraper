@@ -552,19 +552,21 @@ class TrackPage(BasePage):
         self.arm1_var = tk.StringVar(value="0")
         self.arm2_var = tk.StringVar(value="0")
         ttk.Label(settings, text="Lock tolerance px").grid(row=0, column=0, sticky="w", padx=8, pady=4)
-        ttk.Entry(settings, textvariable=self.tolerance_var).grid(row=0, column=1, sticky="ew", padx=8, pady=4)
-        ttk.Label(settings, text="Arm 1").grid(row=2, column=0, sticky="w", padx=8, pady=4)
-        ttk.Entry(settings, textvariable=self.arm1_var).grid(row=2, column=1, sticky="ew", padx=8, pady=4)
-        ttk.Label(settings, text="Arm 2").grid(row=3, column=0, sticky="w", padx=8, pady=4)
-        ttk.Entry(settings, textvariable=self.arm2_var).grid(row=3, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Entry(settings, textvariable=self.tolerance_var, width=8).grid(row=0, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Button(settings, text="Set", command=self._set_tolerance).grid(row=0, column=2, padx=(0, 8), pady=4)
+        ttk.Label(settings, text="Arm 1").grid(row=1, column=0, sticky="w", padx=8, pady=4)
+        ttk.Label(settings, textvariable=self.arm1_var).grid(row=1, column=1, sticky="w", padx=8, pady=4)
+        ttk.Label(settings, text="Arm 2").grid(row=2, column=0, sticky="w", padx=8, pady=4)
+        ttk.Label(settings, textvariable=self.arm2_var).grid(row=2, column=1, sticky="w", padx=8, pady=4)
         settings.columnconfigure(1, weight=1)
-        ttk.Button(right, text="Save Tracking Params", command=self.save_params).pack(anchor="w", pady=(10, 0))
+
         ttk.Label(right, textvariable=self.status_var, justify="left").pack(anchor="w", pady=(10, 0))
 
         self._photo = None
         self._after_id = None
         self._running = False
         self._detector = DetectionEngine(self.app.state.detection)
+        self._green_detector = DetectionEngine(self.app.state.calibration_detection)
         self._last_desired_arms: Optional[tuple] = None
         self._tracking_loop()
 
@@ -574,10 +576,10 @@ class TrackPage(BasePage):
     def on_hide(self) -> None:
         self._running = False
 
-    def save_params(self) -> None:
+    def _set_tolerance(self) -> None:
         self.app.state.motion.lock_tolerance_px = safe_float(self.tolerance_var.get(), self.app.state.motion.lock_tolerance_px)
+        self.tolerance_var.set(str(self.app.state.motion.lock_tolerance_px))
         save_state(self.app.state)
-        self.status_var.set("Tracking params saved")
 
     def fire(self) -> None:
         if self.app.controller is None:
@@ -600,22 +602,44 @@ class TrackPage(BasePage):
                 self._detector.config.color = self.target_var.get()
                 result = self._detector.detect(frame)
                 show = self._detector.overlay(frame, result)
+                green_result = self._green_detector.detect(frame)
                 if result.found and self.app.models is not None and self.app.controller is not None:
-                    center_x = frame.shape[1] / 2.0
-                    center_y = frame.shape[0] / 2.0
                     desired_arms = inverse_predict(self.app.models, result.cx, result.cy, method=self.app.state.inverse_method)
                     self._last_desired_arms = (desired_arms[0], desired_arms[1])
+                    self.arm1_var.set(f"{desired_arms[0]:.3f}")
+                    self.arm2_var.set(f"{desired_arms[1]:.3f}")
                     if self.mode_var.get() == "continuous":
-                        try:
-                            self.app.controller.safe_move_fast(desired_arms[0], desired_arms[1])
-                        except Exception:
-                            pass
-                    err = ((result.cx - center_x) ** 2 + (result.cy - center_y) ** 2) ** 0.5
-                    self.status_var.set(
-                        f"Mode: {self.mode_var.get()}\n"
-                        f"Laser: ({result.cx}, {result.cy})  Center: ({center_x:.0f}, {center_y:.0f})\n"
-                        f"Error: {err:.1f} px  Model: {self.app.state.inverse_method}"
-                    )
+                        if green_result.found:
+                            err = ((result.cx - green_result.cx) ** 2 + (result.cy - green_result.cy) ** 2) ** 0.5
+                        else:
+                            err = float("inf")
+                        tolerance = self.app.state.motion.lock_tolerance_px
+                        if err > tolerance:
+                            try:
+                                self.app.controller.safe_move_fast(desired_arms[0], desired_arms[1])
+                            except Exception:
+                                pass
+                        if green_result.found:
+                            self.status_var.set(
+                                f"Mode: {self.mode_var.get()}\n"
+                                f"Target: ({result.cx:.0f}, {result.cy:.0f})  "
+                                f"Barrel: ({green_result.cx:.0f}, {green_result.cy:.0f})\n"
+                                f"Error: {err:.1f} px  Tolerance: {tolerance:.0f} px"
+                            )
+                        else:
+                            self.status_var.set(
+                                f"Mode: {self.mode_var.get()}\n"
+                                f"Target: ({result.cx:.0f}, {result.cy:.0f})  Barrel: not detected\n"
+                                f"Model: {self.app.state.inverse_method}"
+                            )
+                    else:
+                        # lock_fire mode — show target position, await Fire button
+                        barrel = f"({green_result.cx:.0f}, {green_result.cy:.0f})" if green_result.found else "not detected"
+                        self.status_var.set(
+                            f"Mode: lock_fire  Target locked\n"
+                            f"Target: ({result.cx:.0f}, {result.cy:.0f})  Barrel: {barrel}\n"
+                            f"Press Fire to move and shoot"
+                        )
                 else:
                     self.status_var.set("Waiting for target")
 
@@ -640,7 +664,6 @@ class SettingsPage(BasePage):
             "acceleration": tk.StringVar(value=str(self.app.state.motion.acceleration)),
             "deceleration": tk.StringVar(value=str(self.app.state.motion.deceleration)),
             "speed": tk.StringVar(value=str(self.app.state.motion.speed)),
-            "lock_tolerance_px": tk.StringVar(value=str(self.app.state.motion.lock_tolerance_px)),
             "model_path": tk.StringVar(value=str(self.app.state.model_path)),
             "inverse_method": tk.StringVar(value=self.app.state.inverse_method),
         }
@@ -648,7 +671,6 @@ class SettingsPage(BasePage):
             ("Acceleration", "acceleration"),
             ("Deceleration", "deceleration"),
             ("Speed", "speed"),
-            ("Lock Tolerance Px", "lock_tolerance_px"),
             ("Model Path", "model_path"),
             ("Inverse Method", "inverse_method"),
         ]
@@ -669,7 +691,6 @@ class SettingsPage(BasePage):
         motion.acceleration = safe_float(self.vars["acceleration"].get(), motion.acceleration)
         motion.deceleration = safe_float(self.vars["deceleration"].get(), motion.deceleration)
         motion.speed = safe_float(self.vars["speed"].get(), motion.speed)
-        motion.lock_tolerance_px = safe_float(self.vars["lock_tolerance_px"].get(), motion.lock_tolerance_px)
         self.app.state.model_path = self.vars["model_path"].get().strip() or self.app.state.model_path
         self.app.state.inverse_method = self.vars["inverse_method"].get().strip() or self.app.state.inverse_method
         save_state(self.app.state)
