@@ -33,7 +33,6 @@ from utils import (
 from laserTracker_UI import DetectionControlsFrame, DetectionEngine, DetectionTunerFrame
 from calibration import CalibrationSettings, collect_and_fit, inverse_predict, load_models_npz, save_models_npz
 
-
 class CameraService:
     def __init__(self, camera_index: Optional[int] = None) -> None:
         self.camera_index = camera_index if camera_index is not None else find_connected_camera() or 0
