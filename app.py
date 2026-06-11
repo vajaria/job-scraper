@@ -587,7 +587,7 @@ class TrackPage(BasePage):
         try:
             if self.mode_var.get() == "lock_fire" and self._last_desired_arms is not None:
                 a1, a2 = self._last_desired_arms
-                self.app.controller.safe_move("AB", a1, a2, wait=True)
+                self.app.controller.safe_move_fast(a1, a2)
             self.app.controller.pulse_output(self.app.state.motion.fire_output_bit, pulse_seconds=0.05)
             self.status_var.set("Fire pulse sent")
         except Exception as exc:
@@ -608,7 +608,7 @@ class TrackPage(BasePage):
                     self._last_desired_arms = (desired_arms[0], desired_arms[1])
                     if self.mode_var.get() == "continuous":
                         try:
-                            self.app.controller.safe_move("AB", desired_arms[0], desired_arms[1], wait=False)
+                            self.app.controller.safe_move_fast(desired_arms[0], desired_arms[1])
                         except Exception:
                             pass
                     err = ((result.cx - center_x) ** 2 + (result.cy - center_y) ** 2) ** 0.5

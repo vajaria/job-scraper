@@ -142,6 +142,7 @@ class GalilController:
         self._connection_label = "disconnected"
         self.command_log: List[str] = []
         self._motion_settings = MotionSettings()
+        self._axes_running = False  # True after first BG; PA-only updates until stop
 
         if not self._mock:
             self._g = gclib.py()  # type: ignore[attr-defined]
@@ -195,6 +196,7 @@ class GalilController:
                 pass
         self._connected = False
         self._connection_label = "disconnected"
+        self._axes_running = False
 
     def info(self) -> str:
         if self._mock:
@@ -228,6 +230,7 @@ class GalilController:
             self.command("ST")
         except Exception:
             pass
+        self._axes_running = False
 
     def pulse_output(self, bit: int, pulse_seconds: float = 0.05) -> None:
         self.command(f"SB {int(bit)}")
@@ -240,6 +243,22 @@ class GalilController:
         self.command(f"DC {settings.deceleration},{settings.deceleration}")
         self.command(f"TK {settings.max_torque},{settings.max_torque}")
         self.command(f"SP {int(settings.speed)},{int(settings.speed)}")
+
+    def safe_move_fast(self, value1_mm: float = 0.0, value2_mm: float = 0.0) -> None:
+        value1 = int(round(value1_mm * 1000))
+        value2 = int(round(value2_mm * 1000))
+        high = int(round(AXIS_LIMIT_HIGH_MM * 1000))
+        low = int(round(AXIS_LIMIT_LOW_MM * 1000))
+        if not (low <= value1 <= high):
+            raise MotionError(f"A move out of safe range: {value1_mm} mm")
+        if not (low <= value2 <= high):
+            raise MotionError(f"B move out of safe range: {value2_mm} mm")
+        self.command(f"PAA={value1}")
+        self.command(f"PAB={value2}")
+        self.command("BGAB")
+        if not self._axes_running:
+            self.command("BGAB")
+            self._axes_running = True
 
     def safe_move(self, axis: str, value1_mm: float = 0.0, value2_mm: float = 0.0, wait: bool = False) -> None:
         axis = axis.upper()
@@ -256,14 +275,20 @@ class GalilController:
 
         if axis == "A":
             self.command(f"PAA={value1}")
-            self.command("BGA")
+            if not self._axes_running:
+                self.command("BGA")
+                self._axes_running = True
         elif axis == "B":
             self.command(f"PAB={value2}")
-            self.command("BGB")
+            if not self._axes_running:
+                self.command("BGB")
+                self._axes_running = True
         elif axis == "AB":
             self.command(f"PAA={value1}")
             self.command(f"PAB={value2}")
-            self.command("BGAB")
+            if not self._axes_running:
+                self.command("BGAB")
+                self._axes_running = True
         else:
             raise MotionError("Axis must be 'A', 'B', or 'AB'")
 
@@ -277,6 +302,7 @@ class GalilController:
                 if a_done and b_done:
                     break
                 time.sleep(0.01)
+            self._axes_running = False
 
     # ------------------------------------------------------------------
     # Setup routines
