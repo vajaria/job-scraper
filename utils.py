@@ -578,6 +578,7 @@ class GalilController:
         self.calibration()
         self.move_until_stall(direction=1, jog_speed=5000, tl=1.8, torque_frac_of_tl=0.85)
         self.homing()
+        self.apply_motion_settings(self._motion_settings)
 
 
 # -----------------------------------------------------------------------------
