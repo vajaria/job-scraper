@@ -99,6 +99,86 @@ class InverseModelBundle:
 
 
 # -----------------------------------------------------------------------------
+# Pre-scan: measure pixel response along one axis to derive uniform spacing
+# -----------------------------------------------------------------------------
+
+def _prescan_axis(
+    controller: GalilController,
+    frame_provider: Callable[[], Optional[np.ndarray]],
+    detection_config: Optional[DetectionConfig],
+    axis: int,
+    fixed_other: float,
+    n_probe: int,
+    settle_seconds: float,
+    log: Optional[Callable[[str], None]] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Move one axis through n_probe linspace positions and record pixel cx.
+
+    axis=0 sweeps arm1 (arm2 fixed), axis=1 sweeps arm2 (arm1 fixed).
+    Returns (arm_positions, cx_values) for successfully detected points only.
+    """
+    detector = DetectionEngine(detection_config or DetectionConfig(color="green"))
+    probe = np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, n_probe)
+    arms: List[float] = []
+    cxs: List[float] = []
+    for pos in probe:
+        a1, a2 = (pos, fixed_other) if axis == 0 else (fixed_other, pos)
+        controller.safe_move("AB", a1, a2, wait=True)
+        time.sleep(settle_seconds)
+        frame = frame_provider()
+        if frame is None:
+            continue
+        result = detector.detect(frame)
+        if result.found:
+            arms.append(pos)
+            cxs.append(result.cx)
+        elif log:
+            log(f"Pre-scan: no detection at arm{'1' if axis == 0 else '2'}={pos:.1f}")
+    return np.array(arms), np.array(cxs)
+
+
+def uniform_pixel_arm_values(
+    controller: GalilController,
+    frame_provider: Callable[[], Optional[np.ndarray]],
+    n_steps: int,
+    detection_config: Optional[DetectionConfig] = None,
+    n_probe: int = 15,
+    fixed_other: float = (AXIS_LIMIT_HIGH_MM + AXIS_LIMIT_LOW_MM) / 2.0,
+    axis: int = 0,
+    settle_seconds: float = 0.25,
+    log: Optional[Callable[[str], None]] = None,
+) -> np.ndarray:
+    """Return n_steps arm positions that produce uniformly-spaced pixel cx values.
+
+    Does a quick coarse probe along the axis, fits the pixel response via
+    interpolation, then inverts to find arm positions for uniform pixel targets.
+    Falls back to linspace if fewer than 3 points are detected.
+    """
+    if log:
+        log(f"Pre-scanning axis {'1' if axis == 0 else '2'} ({n_probe} points)...")
+    arms, cxs = _prescan_axis(
+        controller, frame_provider, detection_config,
+        axis, fixed_other, n_probe, settle_seconds, log,
+    )
+    if len(arms) < 3:
+        if log:
+            log("Pre-scan detected too few points — falling back to uniform arm spacing.")
+        return np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, n_steps)
+
+    # cx must be monotonic for np.interp; sort by cx
+    order = np.argsort(cxs)
+    cxs_sorted = cxs[order]
+    arms_sorted = arms[order]
+
+    cx_targets = np.linspace(cxs_sorted[0], cxs_sorted[-1], n_steps)
+    arm_uniform = np.interp(cx_targets, cxs_sorted, arms_sorted)
+    if log:
+        log(f"Pre-scan complete: arm{'1' if axis == 0 else '2'} range "
+            f"[{arm_uniform[0]:.1f}, {arm_uniform[-1]:.1f}] mm")
+    return arm_uniform
+
+
+# -----------------------------------------------------------------------------
 # Dataset acquisition
 # -----------------------------------------------------------------------------
 
