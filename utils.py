@@ -574,6 +574,7 @@ class GalilController:
 
     def startup(self) -> None:
         """Full bring-up: calibration, stall-find hard stops, then home."""
+        # do not attempt anything before calibration - it results to full speed motion of controller
         self.calibration()
         self.move_until_stall(direction=1, jog_speed=3000, tl=1.8, torque_frac_of_tl=0.85)
         self.homing()
