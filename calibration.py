@@ -27,7 +27,7 @@ class CalibrationSample:
 class CalibrationSettings:
     arm1_values: Sequence[float] = field(default_factory=lambda: np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, 10))
     arm2_values: Sequence[float] = field(default_factory=lambda: np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, 10))
-    settle_seconds: float = 0.25
+    settle_seconds: float = 0.2
     capture_attempts: int = 10
     attempt_delay: float = 0.05
     out_csv: str = "calibration_data.csv"
@@ -99,83 +99,80 @@ class InverseModelBundle:
 
 
 # -----------------------------------------------------------------------------
-# Pre-scan: measure pixel response along one axis to derive uniform spacing
+# Pre-scan: single L-shaped sweep to derive uniform-pixel arm values for both axes
 # -----------------------------------------------------------------------------
 
-def _prescan_axis(
+def _invert_to_uniform(arms: np.ndarray, cxs: np.ndarray, n: int, label: str,
+                        log: Optional[Callable[[str], None]]) -> np.ndarray:
+    if len(arms) < 3:
+        if log:
+            log(f"Pre-scan {label}: too few detections — falling back to uniform arm spacing.")
+        return np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, n)
+    order = np.argsort(cxs)
+    cxs_s, arms_s = cxs[order], arms[order]
+    targets = np.linspace(cxs_s[0], cxs_s[-1], n)
+    result = np.interp(targets, cxs_s, arms_s)
+    if log:
+        log(f"Pre-scan {label}: range [{result[0]:.1f}, {result[-1]:.1f}] mm")
+    return result
+
+
+def prescan_uniform_arm_values(
     controller: GalilController,
     frame_provider: Callable[[], Optional[np.ndarray]],
-    detection_config: Optional[DetectionConfig],
-    axis: int,
-    fixed_other: float,
-    n_probe: int,
-    settle_seconds: float,
+    n_steps: int,
+    detection_config: Optional[DetectionConfig] = None,
+    n_probe: int = 7,
+    settle_seconds: float = 0.25,
     log: Optional[Callable[[str], None]] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Move one axis through n_probe linspace positions and record pixel cx.
+    """Single L-shaped pre-scan returning uniform-pixel arm values for both axes.
 
-    axis=0 sweeps arm1 (arm2 fixed), axis=1 sweeps arm2 (arm1 fixed).
-    Returns (arm_positions, cx_values) for successfully detected points only.
+    Leg 1: arm1 sweeps HIGH→LOW, arm2 fixed at HIGH.
+    Leg 2: arm2 sweeps HIGH→LOW, arm1 fixed at LOW (continuous from leg 1 end).
+    Total moves: 2 * n_probe. Returns (arm1_values, arm2_values).
     """
     detector = DetectionEngine(detection_config or DetectionConfig(color="green"))
     probe = np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, n_probe)
-    arms: List[float] = []
-    cxs: List[float] = []
+
+    arms1: List[float] = []
+    cxs1: List[float] = []
+    arms2: List[float] = []
+    cxs2: List[float] = []
+
+    if log:
+        log(f"Pre-scan leg 1: arm1 sweep ({n_probe} points)...")
     for pos in probe:
-        a1, a2 = (pos, fixed_other) if axis == 0 else (fixed_other, pos)
-        controller.safe_move("AB", a1, a2, wait=True)
+        controller.safe_move("AB", pos, AXIS_LIMIT_HIGH_MM, wait=True)
         time.sleep(settle_seconds)
         frame = frame_provider()
         if frame is None:
             continue
         result = detector.detect(frame)
         if result.found:
-            arms.append(pos)
-            cxs.append(result.cx)
+            arms1.append(pos)
+            cxs1.append(result.cx)
         elif log:
-            log(f"Pre-scan: no detection at arm{'1' if axis == 0 else '2'}={pos:.1f}")
-    return np.array(arms), np.array(cxs)
+            log(f"Pre-scan leg 1: no detection at arm1={pos:.1f}")
 
-
-def uniform_pixel_arm_values(
-    controller: GalilController,
-    frame_provider: Callable[[], Optional[np.ndarray]],
-    n_steps: int,
-    detection_config: Optional[DetectionConfig] = None,
-    n_probe: int = 15,
-    fixed_other: float = (AXIS_LIMIT_HIGH_MM + AXIS_LIMIT_LOW_MM) / 2.0,
-    axis: int = 0,
-    settle_seconds: float = 0.25,
-    log: Optional[Callable[[str], None]] = None,
-) -> np.ndarray:
-    """Return n_steps arm positions that produce uniformly-spaced pixel cx values.
-
-    Does a quick coarse probe along the axis, fits the pixel response via
-    interpolation, then inverts to find arm positions for uniform pixel targets.
-    Falls back to linspace if fewer than 3 points are detected.
-    """
     if log:
-        log(f"Pre-scanning axis {'1' if axis == 0 else '2'} ({n_probe} points)...")
-    arms, cxs = _prescan_axis(
-        controller, frame_provider, detection_config,
-        axis, fixed_other, n_probe, settle_seconds, log,
-    )
-    if len(arms) < 3:
-        if log:
-            log("Pre-scan detected too few points — falling back to uniform arm spacing.")
-        return np.linspace(AXIS_LIMIT_HIGH_MM, AXIS_LIMIT_LOW_MM, n_steps)
+        log(f"Pre-scan leg 2: arm2 sweep ({n_probe} points)...")
+    for pos in probe:
+        controller.safe_move("AB", AXIS_LIMIT_LOW_MM, pos, wait=True)
+        time.sleep(settle_seconds)
+        frame = frame_provider()
+        if frame is None:
+            continue
+        result = detector.detect(frame)
+        if result.found:
+            arms2.append(pos)
+            cxs2.append(result.cx)
+        elif log:
+            log(f"Pre-scan leg 2: no detection at arm2={pos:.1f}")
 
-    # cx must be monotonic for np.interp; sort by cx
-    order = np.argsort(cxs)
-    cxs_sorted = cxs[order]
-    arms_sorted = arms[order]
-
-    cx_targets = np.linspace(cxs_sorted[0], cxs_sorted[-1], n_steps)
-    arm_uniform = np.interp(cx_targets, cxs_sorted, arms_sorted)
-    if log:
-        log(f"Pre-scan complete: arm{'1' if axis == 0 else '2'} range "
-            f"[{arm_uniform[0]:.1f}, {arm_uniform[-1]:.1f}] mm")
-    return arm_uniform
+    arm1_values = _invert_to_uniform(np.array(arms1), np.array(cxs1), n_steps, "arm1", log)
+    arm2_values = _invert_to_uniform(np.array(arms2), np.array(cxs2), n_steps, "arm2", log)
+    return arm1_values, arm2_values
 
 
 # -----------------------------------------------------------------------------

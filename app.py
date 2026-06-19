@@ -31,7 +31,7 @@ from utils import (
     save_state,
 )
 from laserTracker_UI import DetectionControlsFrame, DetectionEngine, DetectionTunerFrame
-from calibration import CalibrationSettings, collect_and_fit, inverse_predict, load_models_npz, save_models_npz, uniform_pixel_arm_values
+from calibration import CalibrationSettings, collect_and_fit, inverse_predict, load_models_npz, save_models_npz, prescan_uniform_arm_values
 
 class CameraService:
     def __init__(self, camera_index: Optional[int] = None) -> None:
@@ -355,14 +355,9 @@ class CalibratePage(BasePage):
                 degree = safe_int(self.poly_var.get(), 3)
                 detection_cfg = self.app.state.calibration_detection
                 n = max(2, steps)
-                arm1_values = uniform_pixel_arm_values(
+                arm1_values, arm2_values = prescan_uniform_arm_values(
                     self.app.controller, self.app.camera_service.read, n,
-                    detection_config=detection_cfg, axis=0, settle_seconds=settle,
-                    log=self.log_message,
-                )
-                arm2_values = uniform_pixel_arm_values(
-                    self.app.controller, self.app.camera_service.read, n,
-                    detection_config=detection_cfg, axis=1, settle_seconds=settle,
+                    detection_config=detection_cfg, settle_seconds=settle,
                     log=self.log_message,
                 )
                 settings = CalibrationSettings(
