@@ -636,9 +636,10 @@ def find_connected_camera(max_index: int = 10, backend: Optional[int] = None) ->
     return None
 
 
-def open_camera(camera_index: int, backend: Optional[int] = None) -> cv2.VideoCapture:
+def open_camera(camera_index: int, backend: Optional[int] = None, fps: int = 60) -> cv2.VideoCapture:
     backend = default_video_backend() if backend is None else backend
     cap = cv2.VideoCapture(int(camera_index), backend)
+    cap.set(cv2.CAP_PROP_FPS, fps)
     return cap
 
 
