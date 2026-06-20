@@ -61,15 +61,19 @@ class DetectionEngine:
         if color == "red":
             d = 2 * r - g - b
             bright = r >= float(cfg.min_abs_brightness)
+            dominant = (r > g) & (r > b)
         elif color == "green":
             d = 2 * g - r - b
             bright = g >= float(cfg.min_abs_brightness)
+            dominant = (g > r) & (g > b)
         elif color == "blue":
             d = 2 * b - r - g
             bright = b >= float(cfg.min_abs_brightness)
+            dominant = (b > r) & (b > g)
         else:
             raise ValueError("color must be red, green, or blue")
 
+        d = np.clip(d, 0, None)
         d_norm = cv2.normalize(d, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
         max_val = int(d_norm.max())
         if max_val <= 0:
@@ -79,6 +83,7 @@ class DetectionEngine:
         thr = max(0, min(255, thr))
         mask = (d_norm >= thr).astype(np.uint8) * 255
         mask = cv2.bitwise_and(mask, (bright.astype(np.uint8) * 255).astype(np.uint8))
+        mask = cv2.bitwise_and(mask, (dominant.astype(np.uint8) * 255).astype(np.uint8))
         kernel = np.ones((3, 3), np.uint8)
         mask = cv2.dilate(mask, kernel, iterations=1)
 
