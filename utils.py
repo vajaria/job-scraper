@@ -466,7 +466,7 @@ class GalilController:
         self.command(f"PAA={int(latched['A'])}")
         self.command(f"PAB={int(latched['B'])}")
         self.command("BGAB")
-        time.sleep(3)  # covers both axes
+        time.sleep(1)  # covers both axes
 
         # Integrator pulse on both simultaneously
         self.command("KI 0.1,0.1")
