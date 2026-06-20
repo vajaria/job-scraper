@@ -658,6 +658,8 @@ class SettingsPage(BasePage):
     def __init__(self, master, app: "LaserTrackerApp") -> None:
         super().__init__(master, app)
         self.columnconfigure(0, weight=1)
+        self._run_bases_stop = threading.Event()
+        self._run_bases_running = False
 
         frame = ttk.Frame(self, padding=12)
         frame.grid(row=0, column=0, sticky="nsew")
@@ -687,9 +689,53 @@ class SettingsPage(BasePage):
                 ttk.Entry(grid, textvariable=self.vars[key]).grid(row=row, column=1, sticky="ew", padx=8, pady=4)
         grid.columnconfigure(1, weight=1)
 
-        ttk.Button(frame, text="Apply Settings", command=self.apply).pack(anchor="w", pady=(10, 0))
+        btn_row = ttk.Frame(frame)
+        btn_row.pack(fill="x", pady=(10, 0))
+        self._run_bases_btn = ttk.Button(btn_row, text="Run Bases", command=self.toggle_run_bases)
+        self._run_bases_btn.pack(side="left")
+        ttk.Button(btn_row, text="Apply Settings", command=self.apply).pack(side="right")
+
         self.output = tk.Text(frame, height=10)
         self.output.pack(fill="both", expand=True, pady=(12, 0))
+
+    def toggle_run_bases(self) -> None:
+        if self._run_bases_running:
+            self._run_bases_stop.set()
+        else:
+            if self.app.controller is None or not self.app.controller.connected:
+                self.output.insert("end", "Controller not connected\n")
+                self.output.see("end")
+                return
+            self._run_bases_stop.clear()
+            self._run_bases_running = True
+            self._run_bases_btn.configure(text="Stop Run")
+            threading.Thread(target=self._run_bases_worker, daemon=True).start()
+
+    def _run_bases_worker(self) -> None:
+        hi = AXIS_LIMIT_HIGH_MM
+        lo = AXIS_LIMIT_LOW_MM
+        corners = [
+            (hi, hi),
+            (hi, lo),
+            (lo, lo),
+            (lo, hi),
+        ]
+        try:
+            while not self._run_bases_stop.is_set():
+                for a1, a2 in corners:
+                    if self._run_bases_stop.is_set():
+                        break
+                    self.app.controller.safe_move("AB", a1, a2, wait=True)
+        except Exception as exc:
+            self.after(0, lambda: self.output.insert("end", f"Run Bases error: {exc}\n"))
+            self.after(0, lambda: self.output.see("end"))
+        finally:
+            try:
+                self.app.controller.stop_all()
+            except Exception:
+                pass
+            self._run_bases_running = False
+            self.after(0, lambda: self._run_bases_btn.configure(text="Run Bases"))
 
     def apply(self) -> None:
         motion = self.app.state.motion
