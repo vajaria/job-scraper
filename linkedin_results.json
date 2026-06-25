@@ -1,0 +1,93 @@
+[
+  {
+    "rank": 1,
+    "title": "Remote Senior Software Engineer",
+    "company": "Turing",
+    "location": "Remote",
+    "posted": "2026-06-18",
+    "link": "https://www.linkedin.com/jobs/view/remote-senior-software-engineer-at-turing-4429227752",
+    "description_snippet": "Remote Senior Software Engineer position at Turing, a platform connecting top global engineers with leading US companies. Full-time remote role."
+  },
+  {
+    "rank": 2,
+    "title": "Senior/Lead/Principal Full-Stack Software Engineer - Backend",
+    "company": "Salesforce",
+    "location": "San Francisco, CA",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/senior-lead-principal-full-stack-software-engineer-backend-at-salesforce-3696172683",
+    "description_snippet": "Senior, Lead, or Principal level Full-Stack Software Engineer role focused on backend at Salesforce. Multi-level opening at one of the world's leading enterprise software companies."
+  },
+  {
+    "rank": 3,
+    "title": "Staff Fullstack Engineer",
+    "company": "Twilio",
+    "location": "United States (Remote)",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/staff-fullstack-engineer-at-twilio-2872182875",
+    "description_snippet": "Own and operate user interfaces and tools that accelerate customers' ability to deploy and operate on Twilio. Staff-level full-stack engineering role."
+  },
+  {
+    "rank": 4,
+    "title": "Software Engineer - Backend / Fullstack",
+    "company": "Vellum",
+    "location": "New York, NY",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/software-engineer-backend-fullstack-at-vellum-3736672981",
+    "description_snippet": "Join Vellum as an early engineer and play a huge part in guiding both the technical and cultural evolution of the company. Work on prompt chaining, fine-tuning infrastructure, and multimodality."
+  },
+  {
+    "rank": 5,
+    "title": "Software Engineer (Backend/Fullstack) - Early in Career",
+    "company": "Splunk",
+    "location": "Boulder, CO or Raleigh, NC",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/software-engineer-backend-fullstack-early-in-career-boulder-co-or-raleigh-nc-only-at-splunk-4177394604",
+    "description_snippet": "Backend or Fullstack Software Engineer at Splunk, a Cisco company. Early-in-career opportunity working on data analytics and observability platform."
+  },
+  {
+    "rank": 6,
+    "title": "Software Engineer Hybrid",
+    "company": "The Hartford",
+    "location": "Hartford, CT (Hybrid)",
+    "salary": "$83,440 - $125,160",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/software-engineer-hybrid-at-the-hartford-3782097810",
+    "description_snippet": "Hybrid software engineer position at The Hartford. Annualized base pay range of $83,440 - $125,160. Financial services and insurance technology."
+  },
+  {
+    "rank": 7,
+    "title": "Software Engineer - Full Stack",
+    "company": "WeaveGrid",
+    "location": "United States",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/software-engineer-full-stack-at-weavegrid-3026135918",
+    "description_snippet": "Full-stack engineering role at WeaveGrid, accelerating transportation electrification and grid decarbonization. Work with Python, SQL, HTML/CSS, and JavaScript for vehicle-grid integration applications."
+  },
+  {
+    "rank": 8,
+    "title": "Simulation Software Engineer (Fullstack or Backend)",
+    "company": "BETA Technologies",
+    "location": "Washington, DC",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/simulation-software-engineer-fullstack-or-backend-at-beta-technologies-3483548614",
+    "description_snippet": "Maintain the diverse array of eVTOL aircraft engineering and training simulators. Architect and implement simulation analogs to in-vehicle systems. Work with flight test pilots and engineers on piloted immersive eVTOL simulators."
+  },
+  {
+    "rank": 9,
+    "title": "Software Engineer | Remote",
+    "company": "CodeGeniusRecruit",
+    "location": "Remote",
+    "posted": "2026-06-19",
+    "link": "https://www.linkedin.com/jobs/view/software-engineer-remote-at-codegeniusrecruit-4426094473",
+    "description_snippet": "Remote software engineer position through CodeGeniusRecruit, a tech-focused recruiting platform connecting engineers with top opportunities."
+  },
+  {
+    "rank": 10,
+    "title": "Principal Security Engineer - GenAI and Emerging Tech",
+    "company": "ChatGPT Jobs",
+    "location": "Remote",
+    "posted": "2026-06",
+    "link": "https://www.linkedin.com/jobs/view/principal-security-engineer-genai-and-emerging-tech-remote-at-chatgpt-jobs-4417680978",
+    "description_snippet": "Principal-level security engineer role focused on GenAI and emerging technology. Remote position requiring deep expertise in AI/ML security, application security, and cloud infrastructure."
+  }
+]
