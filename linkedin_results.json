@@ -1,93 +1,92 @@
 [
   {
     "rank": 1,
-    "title": "Remote Senior Software Engineer",
-    "company": "Turing",
-    "location": "Remote",
-    "posted": "2026-06-18",
-    "link": "https://www.linkedin.com/jobs/view/remote-senior-software-engineer-at-turing-4429227752",
-    "description_snippet": "Remote Senior Software Engineer position at Turing, a platform connecting top global engineers with leading US companies. Full-time remote role."
+    "category": "AI Product Management",
+    "title": "Senior Director, AI Factory/Edge Product Lead",
+    "company": "Qualcomm",
+    "location": "San Diego, CA",
+    "link": "https://www.linkedin.com/jobs/view/senior-director-ai-factory-edge-product-lead-at-qualcomm-4286193271",
+    "why_pertinent": "Edge AI product leadership at a hardware+software company — directly maps to your edge-cloud hybrid AI systems expertise, hardware-software platform scaling experience, and Director-level product ownership. Semiconductor industry background is a strong fit."
   },
   {
     "rank": 2,
-    "title": "Senior/Lead/Principal Full-Stack Software Engineer - Backend",
-    "company": "Salesforce",
-    "location": "San Francisco, CA",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/senior-lead-principal-full-stack-software-engineer-backend-at-salesforce-3696172683",
-    "description_snippet": "Senior, Lead, or Principal level Full-Stack Software Engineer role focused on backend at Salesforce. Multi-level opening at one of the world's leading enterprise software companies."
+    "category": "AI Product Management",
+    "title": "Product Director, AI Platform & Data Products",
+    "company": "Momentus Technologies",
+    "location": "Posted June 2026",
+    "link": "https://www.linkedin.com/jobs/view/product-director-ai-platform-data-products-at-momentus-technologies-4428410478",
+    "why_pertinent": "AI platform + data products Director role — mirrors your current position architecting hub-and-spoke AI platforms, defining governance frameworks, and leading build-vs-buy decisions across an enterprise portfolio."
   },
   {
     "rank": 3,
-    "title": "Staff Fullstack Engineer",
-    "company": "Twilio",
-    "location": "United States (Remote)",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/staff-fullstack-engineer-at-twilio-2872182875",
-    "description_snippet": "Own and operate user interfaces and tools that accelerate customers' ability to deploy and operate on Twilio. Staff-level full-stack engineering role."
+    "category": "AI Product Management",
+    "title": "Head of AI Products & Platforms",
+    "company": "Unum",
+    "location": "United States",
+    "link": "https://www.linkedin.com/jobs/view/head-of-ai-products-platforms-at-unum-3878879780",
+    "why_pertinent": "Exact title match to your current role. Insurance is a regulated industry (analogous to your DoD/ITAR and semiconductor compliance experience). Enterprise AI platform ownership with responsible-AI governance requirements."
   },
   {
     "rank": 4,
-    "title": "Software Engineer - Backend / Fullstack",
-    "company": "Vellum",
-    "location": "New York, NY",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/software-engineer-backend-fullstack-at-vellum-3736672981",
-    "description_snippet": "Join Vellum as an early engineer and play a huge part in guiding both the technical and cultural evolution of the company. Work on prompt chaining, fine-tuning infrastructure, and multimodality."
+    "category": "Computer Vision Research",
+    "title": "Research Scientist, Computer Vision and Machine Learning (PhD)",
+    "company": "Meta",
+    "location": "United States",
+    "link": "https://www.linkedin.com/jobs/view/research-scientist-computer-vision-and-machine-learning-phd-at-meta-4278292971",
+    "why_pertinent": "PhD-required CV+ML research role at a top lab. Your deep research roots in computer vision, biometrics, multi-modal sensing, 10 patents, and published book make you a strong candidate. Opportunity to work on VLMs and large-scale vision systems."
   },
   {
     "rank": 5,
-    "title": "Software Engineer (Backend/Fullstack) - Early in Career",
-    "company": "Splunk",
-    "location": "Boulder, CO or Raleigh, NC",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/software-engineer-backend-fullstack-early-in-career-boulder-co-or-raleigh-nc-only-at-splunk-4177394604",
-    "description_snippet": "Backend or Fullstack Software Engineer at Splunk, a Cisco company. Early-in-career opportunity working on data analytics and observability platform."
+    "category": "AI Product Management",
+    "title": "Senior Director of AI Product Management",
+    "company": "Epiq",
+    "location": "United States",
+    "link": "https://www.linkedin.com/jobs/view/senior-director-of-ai-product-management-at-epiq-4415118368",
+    "why_pertinent": "Senior Director-level AI PM at an enterprise legal/business services company. Aligns with your experience defining AI evaluation frameworks, responsible-AI governance, and scaling AI across regulated business units."
   },
   {
     "rank": 6,
-    "title": "Software Engineer Hybrid",
-    "company": "The Hartford",
-    "location": "Hartford, CT (Hybrid)",
-    "salary": "$83,440 - $125,160",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/software-engineer-hybrid-at-the-hartford-3782097810",
-    "description_snippet": "Hybrid software engineer position at The Hartford. Annualized base pay range of $83,440 - $125,160. Financial services and insurance technology."
+    "category": "Computer Vision Research",
+    "title": "Senior Applied Deep Learning Research Scientist",
+    "company": "NVIDIA",
+    "location": "Santa Clara, CA",
+    "link": "https://www.linkedin.com/jobs/view/senior-applied-deep-learning-research-scientist-at-nvidia-3678340301",
+    "why_pertinent": "Applied deep learning research at the company defining GPU-accelerated AI. Your CUDA/multi-GPU experience, edge inference pipeline architecture, and track record of turning research into production systems (Photon-X SPI, KLA inspection algorithms) are directly relevant."
   },
   {
     "rank": 7,
-    "title": "Software Engineer - Full Stack",
-    "company": "WeaveGrid",
-    "location": "United States",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/software-engineer-full-stack-at-weavegrid-3026135918",
-    "description_snippet": "Full-stack engineering role at WeaveGrid, accelerating transportation electrification and grid decarbonization. Work with Python, SQL, HTML/CSS, and JavaScript for vehicle-grid integration applications."
+    "category": "AI Product Management",
+    "title": "Director, AI Product Management",
+    "company": "WatchGuard Technologies",
+    "location": "Seattle, WA area",
+    "link": "https://www.linkedin.com/jobs/view/director-ai-product-management-at-watchguard-technologies-4419779496",
+    "why_pertinent": "Director-level AI PM at a cybersecurity company. Your experience in regulated/security-sensitive environments (DoD/ITAR), AI governance frameworks, and building AI evaluation systems aligns well with security product management."
   },
   {
     "rank": 8,
-    "title": "Simulation Software Engineer (Fullstack or Backend)",
-    "company": "BETA Technologies",
-    "location": "Washington, DC",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/simulation-software-engineer-fullstack-or-backend-at-beta-technologies-3483548614",
-    "description_snippet": "Maintain the diverse array of eVTOL aircraft engineering and training simulators. Architect and implement simulation analogs to in-vehicle systems. Work with flight test pilots and engineers on piloted immersive eVTOL simulators."
+    "category": "Computer Vision Research",
+    "title": "Senior Research Engineer - Computer Vision & Geospatial AI",
+    "company": "Novateur Research Solutions",
+    "location": "Ashburn, VA",
+    "link": "https://www.linkedin.com/jobs/view/senior-research-engineer-computer-vision-geospatial-ai-at-novateur-research-solutions-4402398725",
+    "why_pertinent": "Defense/geospatial CV research — directly maps to your Photon-X defense imaging work (IED reconstruction, camouflage detection, multi-target tracking), hyperspectral/LWIR expertise, and experience demonstrating solutions to military leadership."
   },
   {
     "rank": 9,
-    "title": "Software Engineer | Remote",
-    "company": "CodeGeniusRecruit",
-    "location": "Remote",
-    "posted": "2026-06-19",
-    "link": "https://www.linkedin.com/jobs/view/software-engineer-remote-at-codegeniusrecruit-4426094473",
-    "description_snippet": "Remote software engineer position through CodeGeniusRecruit, a tech-focused recruiting platform connecting engineers with top opportunities."
+    "category": "AI Product Management",
+    "title": "Vice President - Product Management, AI",
+    "company": "Freshworks",
+    "location": "San Mateo, CA",
+    "link": "https://www.linkedin.com/jobs/view/vice-president-product-management-ai-at-freshworks-3690624949",
+    "why_pertinent": "VP-level AI product leadership at an enterprise SaaS company. Your experience scaling AI across 11 acquired platforms, leading AI councils, driving 30% ARR growth through AI-powered features, and briefing C-suite/boards maps directly to this role."
   },
   {
     "rank": 10,
-    "title": "Principal Security Engineer - GenAI and Emerging Tech",
-    "company": "ChatGPT Jobs",
-    "location": "Remote",
-    "posted": "2026-06",
-    "link": "https://www.linkedin.com/jobs/view/principal-security-engineer-genai-and-emerging-tech-remote-at-chatgpt-jobs-4417680978",
-    "description_snippet": "Principal-level security engineer role focused on GenAI and emerging technology. Remote position requiring deep expertise in AI/ML security, application security, and cloud infrastructure."
+    "category": "Computer Vision Research",
+    "title": "Senior Research Scientist, Computer Graphics / Computer Vision / Machine Learning",
+    "company": "Netflix",
+    "location": "Los Angeles, CA",
+    "link": "https://www.linkedin.com/jobs/view/senior-research-scientist-computer-graphics-computer-vision-machine-learning-at-netflix-2746418709",
+    "why_pertinent": "Senior CV/ML research at Netflix — your multi-modal sensing background, published imaging research, and Google video-similarity work align with content/media vision research. Strong culture of research autonomy similar to your preference for bespoke R&D environments."
   }
 ]
