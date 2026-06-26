@@ -1,0 +1,92 @@
+[
+  {
+    "rank": 1,
+    "category": "AI Product Management",
+    "title": "Director, AI Services Center of Excellence",
+    "company": "Lenovo",
+    "location": "Morrisville, NC (Hybrid)",
+    "link": "https://www.linkedin.com/jobs/lenovo-jobs-morrisville-nc",
+    "why_pertinent": "Director-level AI leadership at a global hardware+software company headquartered in your backyard (Morrisville). Your experience scaling AI across 11 acquired platforms, building hub-and-spoke AI architectures, and leading cross-functional AI councils maps directly to a Center of Excellence role. Hardware-software integration expertise from KLA and 365 is a strong differentiator."
+  },
+  {
+    "rank": 2,
+    "category": "AI Product Management",
+    "title": "Principal Product Manager, AI/ML",
+    "company": "NetApp",
+    "location": "Research Triangle Park, NC",
+    "link": "https://www.linkedin.com/jobs/view/principal-product-manager-ai-ml-at-netapp-4132418681",
+    "why_pertinent": "Principal-level AI/ML product ownership at an enterprise data infrastructure leader in RTP. Your build-vs-buy evaluation experience, AI product strategy across multiple verticals, and track record defining roadmaps and competitive positioning align perfectly. Salary: $197K-$294K."
+  },
+  {
+    "rank": 3,
+    "category": "AI Product Management",
+    "title": "Director, Machine Learning Engineering",
+    "company": "Fidelity Investments",
+    "location": "Durham, NC",
+    "link": "https://www.linkedin.com/jobs/view/director-machine-learning-engineering-at-fidelity-investments-2933882709",
+    "why_pertinent": "Director-level ML engineering leadership at a top financial services company in Durham. Your experience managing cross-disciplinary teams (ML research, platform engineering, SRE), establishing engineering health metrics, and scaling ML systems mirrors the WI AI Engineering Chapter Team Leader role. Regulated industry (financial services) parallels your DoD/semiconductor compliance background."
+  },
+  {
+    "rank": 4,
+    "category": "AI Product Management",
+    "title": "Director, Product Management",
+    "company": "OnLogic",
+    "location": "Cary, NC",
+    "link": "https://www.linkedin.com/jobs/view/director-product-management-at-onlogic-4354880278",
+    "why_pertinent": "Director of Product Management at a hardware+software company in your home city of Cary. OnLogic builds rugged edge computing hardware — your edge-cloud hybrid AI systems expertise, hardware redesign experience, and track record turning prototypes into scaled products are a near-perfect match. Reports to VP of Product Engineering. Salary: $190K-$220K."
+  },
+  {
+    "rank": 5,
+    "category": "AI Product Management",
+    "title": "Director, Artificial Intelligence",
+    "company": "Alliance Health",
+    "location": "Morrisville, NC (Hybrid)",
+    "link": "https://www.glassdoor.com/job-listing/dir-artificial-intelligence-full-time-hybrid-north-carolina-based-alliance-health-JV_IC1138956_KO0,65_KE66,81.htm",
+    "why_pertinent": "Director of AI at a healthcare organization in Morrisville, leading AI/ML solution development. Your experience building AI evaluation frameworks, responsible-AI governance, and driving AI adoption across business units maps well. Regulated industry (healthcare/Medicaid) parallels your DoD/ITAR and PII compliance experience. Hybrid role with NC residency requirement — you're already in Cary. Salary: $129K-$174K."
+  },
+  {
+    "rank": 6,
+    "category": "AI Product Management",
+    "title": "Sr. AI Transformation Product Manager",
+    "company": "NetApp",
+    "location": "Morrisville, NC",
+    "link": "https://careers.netapp.com/job/morrisville/sr-ai-transformation-product-manager-product-marketing/27600/95046207888",
+    "why_pertinent": "Senior IC role driving AI transformation across NetApp's marketing organization from Morrisville. Your experience deploying internal LLM/RAG chatbots, extending AI from internal to customer-facing use cases, and shipping complex AI-enabled products at scale is directly applicable. Builder role integrating AI into enterprise workflows."
+  },
+  {
+    "rank": 7,
+    "category": "Computer Vision Research",
+    "title": "Principal Research Engineer",
+    "company": "Epic Games",
+    "location": "Cary, NC",
+    "link": "https://www.linkedin.com/jobs/view/principal-research-engineer-at-epic-games-4237641117",
+    "why_pertinent": "PhD-required Principal Research Engineer on Epic's Special Projects team in Cary — working on digital humans, real-time graphics, computer vision, and ML for Unreal Engine. Your PhD in CS, 10 patents, published book, deep CV expertise (3D imaging, motion modeling, biometrics), and production C++/Python skills are an exceptional match. Pushes the boundary of real-time 3D and ML."
+  },
+  {
+    "rank": 8,
+    "category": "Computer Vision Research",
+    "title": "Staff Software Engineer - Computer Vision and Remote Sensing",
+    "company": "Applied Research Associates (ARA)",
+    "location": "Raleigh, NC (Hybrid)",
+    "link": "https://www.glassdoor.com/job-listing/staff-software-engineer-computer-vision-and-remote-sensing-applied-research-associates-inc-JV_IC1138960_KO0,58_KE59,90.htm",
+    "why_pertinent": "Defense-focused CV and remote sensing at an employee-owned R&D firm in Raleigh. Processing satellite imagery for 3D reconstruction on government programs — directly maps to your Photon-X SPI work (3D imaging, IED reconstruction, camouflage detection), DoD clearance eligibility, Python/C++ stack, and experience demonstrating solutions to military leadership. US Citizenship required."
+  },
+  {
+    "rank": 9,
+    "category": "Computer Vision Research",
+    "title": "Senior Machine Learning Performance Architect",
+    "company": "Qualcomm",
+    "location": "Raleigh, NC",
+    "link": "https://www.linkedin.com/jobs/view/machine-learning-performance-architect-senior-at-qualcomm-2743139027",
+    "why_pertinent": "Senior ML architecture role at the same semiconductor company from your national search (#1 ranked). Raleigh office focuses on ML hardware-software co-optimization — your CUDA/multi-GPU experience, edge inference pipeline architecture, and semiconductor background from KLA make you a natural fit. Salary: $127K-$218K."
+  },
+  {
+    "rank": 10,
+    "category": "Computer Vision Research",
+    "title": "Senior Principal Software Engineer - AI/ML",
+    "company": "Red Hat",
+    "location": "Raleigh, NC",
+    "link": "https://www.linkedin.com/jobs/red-hat-jobs-raleigh-nc",
+    "why_pertinent": "Senior Principal-level AI/ML engineering at Red Hat's Raleigh HQ (IBM subsidiary). Your experience architecting production AI platforms, MLOps (Kubernetes, Docker, CI/CD), and building scalable ML infrastructure across enterprise deployments aligns with Red Hat's open-source AI platform work. Salary: $171K-$282K."
+  }
+]
